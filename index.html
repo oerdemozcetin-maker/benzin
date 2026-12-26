@@ -27,7 +27,14 @@ button.on{background:#fff}#trig{width:100%;margin:5px 0 0;padding:13px;backgroun
 <div class="p" id="pump"><button id="trig">Basılı tut: doldur</button></div>
 <div class="p" id="pc"><b>İstasyon bilgisayarı</b><div id="pcinfo"></div><div id="fuels"></div><button id="up">Hızlı pompa</button><button id="pcx">Kapat</button></div>
 <div id="joy"><i></i></div><div id="cover">İstasyon yükleniyor…</div>
-<div id="rot" class="p" style="position:fixed;inset:0;place-content:center;text-align:center;z-index:10;background:#14222b">Telefonu yan çevir</div>
+<div id="rot"><style>#rot{position:fixed;inset:0;z-index:10;place-content:center;justify-items:center;gap:16px;text-align:center;padding:28px;background:radial-gradient(circle at 50% 30%,#2b5160,#101820 70%)}#rot i{width:58px;height:104px;border:5px solid #f2b33d;border-radius:14px;animation:don 2.4s ease-in-out infinite;margin:20px}@keyframes don{0%,20%{transform:rotate(0)}60%,90%{transform:rotate(-90deg)}100%{transform:rotate(0)}}#rot b{font-size:24px;color:#f2b33d}#rot button{font-size:17px;padding:14px 26px;border-radius:12px}</style>
+<i></i><b>Telefonu yan çevir</b><span>Daha iyi performans ve rahat oyun için yan ekranda oyna.</span><button class="fs">⛶ Tam ekran yap</button></div>
+<button class="fs" style="position:fixed;z-index:11;top:44px;left:8px;padding:8px 11px;touch-action:manipulation">⛶ Tam ekran</button>
+<script>{const el=document.documentElement,go=el.requestFullscreen||el.webkitRequestFullscreen;document.querySelectorAll('.fs').forEach(b=>{if(!go||location.hash==='#yonetim')return b.hidden=true;
+ b.onclick=async()=>{const on=document.fullscreenElement||document.webkitFullscreenElement;
+  try{if(on&&b.parentNode.id!=='rot')return await (document.exitFullscreen||document.webkitExitFullscreen).call(document);if(!on)await go.call(el,{navigationUI:'hide'})}catch(e){b.textContent='Tam ekran açılamadı: Chrome’da aç';return}
+  try{await screen.orientation.lock('landscape')}catch(e){}}})}
+if(location.hash==='#yonetim')document.getElementById('rot').remove();addEventListener('hashchange',()=>location.reload())</script>
 <script>
 window.hata=m=>{const c=document.getElementById('cover');if(c&&c.textContent.includes('yükleniyor'))c.textContent='Oyun açılamadı: '+m};
 addEventListener('error',e=>hata(e.message||'dosya yüklenemedi'));
@@ -51,7 +58,7 @@ setTimeout(()=>{const c=document.getElementById('cover');if(c&&c.textContent.inc
 try{
 const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z);
 window.createImageBitmap=undefined;
-const SB_URL='BURAYA_PROJECT_URL',SB_KEY='BURAYA_ANON_KEY';
+const SB_URL='https://jbpjazenxjdqdsttinjh.supabase.co',SB_KEY='sb_publishable_ZxX3mlfxhAgO8NO7TJBGjg_KYTj5nAa';
 const BUY=[40,43,22,42],BASE=[55,58,30,57],CAPT=600;
 let S={cash:1000,cnt:0,up:0};try{Object.assign(S,JSON.parse(localStorage.getItem('benz')))}catch(e){}
 function fix(){if(!S.tank)S.tank=Array(4).fill(Math.min(CAPT,(S.stock??600)/4));delete S.stock;if(!S.sell)S.sell=[...BASE];if(S.v!==2){S.furn={};S.v=2}}
@@ -536,16 +543,48 @@ setInterval(()=>{if(!host)save();cloud()},5000);addEventListener('visibilitychan
 async function enter(u,menu){const{data,error}=await sb.from('saves').select('data').eq('user_id',u.id).maybeSingle();if(error)throw error;
  if(data){Object.assign(S,data.data);S.boxes.forEach(q=>q.who=null);fix()}user=u;menu(u.user_metadata.username)}
 async function login(menu){const c=$('cover');
- c.innerHTML=`<div style="background:#182631;border:1px solid #38515d;border-radius:20px;padding:20px;width:min(360px,90vw);display:grid;gap:8px"><b style="letter-spacing:2px;color:#b8f36b">⛽ BENZİNCİ</b><input id="un" maxlength="20" placeholder="Kullanıcı adı" autocomplete="username"><input id="pw" type="password" placeholder="Şifre (en az 6)"><button id="in">Giriş yap</button><button id="new">Üye ol</button><button id="guest">Misafir oyna</button><span id="lm" style="font-size:13px"></span></div>`;
+ c.innerHTML=`<div style="background:#182631;border:1px solid #38515d;border-radius:20px;padding:18px;width:min(380px,92vw);display:grid;gap:7px"><b style="letter-spacing:2px;color:#b8f36b">⛽ BENZİNCİ</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="tin">Giriş yap</button><button id="tup">Üye ol</button></div><input id="un" maxlength="20" placeholder="Kullanıcı adı" autocomplete="username"><input id="em" type="email" placeholder="E-posta" autocomplete="email"><input id="pw" type="password" placeholder="Şifre (en az 6)"><button id="ok"></button><button id="again" hidden>Onay e-postasını tekrar gönder</button><button id="guest">Misafir oyna</button><span id="lm" style="font-size:13px"></span></div>`;
+ let signup=false;const say2=t=>$('lm').textContent=t,back=location.origin+location.pathname;
+ const tab=up=>{signup=up;$('un').style.display=up?'':'none';$('tin').className=up?'':'on';$('tup').className=up?'on':'';$('ok').textContent=up?'Hesap oluştur':'Giriş yap';$('pw').autocomplete=up?'new-password':'current-password';$('again').hidden=true;say2('')};
+ $('tin').onclick=()=>tab(false);$('tup').onclick=()=>tab(true);tab(false);
  $('guest').onclick=()=>menu('');
- if(!sb){$('lm').textContent='Sunucu ayarlanmamış (SB_URL / SB_KEY).';$('in').disabled=$('new').disabled=true;return}
- const go=async signup=>{const n=$('un').value.trim().toLowerCase(),password=$('pw').value,m=$('lm');if(!/^[a-z0-9_]{3,20}$/.test(n))return m.textContent='Ad 3–20 karakter: İngilizce harf, rakam, _';if(password.length<6)return m.textContent='Şifre en az 6 karakter.';
-  m.textContent='Bağlanıyor…';const email=n+'@benzinci.game';
-  try{const{data,error}=signup?await sb.auth.signUp({email,password,options:{data:{username:n}}}):await sb.auth.signInWithPassword({email,password});
-   if(error)throw error;if(!data.session)throw Error('Supabase’de “Confirm email” kapalı olmalı.');await enter(data.user,menu)}catch(e){m.textContent='Olmadı: '+e.message}};
- $('in').onclick=()=>go(false);$('new').onclick=()=>go(true);
- try{const{data}=await sb.auth.getSession();if(data.session)await enter(data.session.user,menu)}catch(e){$('lm').textContent='Olmadı: '+e.message}}
+ if(!sb){say2('Sunucuya ulaşılamadı.');$('ok').disabled=true;return}
+ const open=u=>enter(u,()=>menu(u.user_metadata.username||'Oyuncu'));
+ const tr=e=>({invalid_credentials:'E-posta veya şifre hatalı.',email_not_confirmed:'Önce e-postandaki onay bağlantısına tıkla.',email_address_not_authorized:'Sunucu bu adrese henüz e-posta gönderemiyor (SMTP ayarı gerekli).',over_email_send_rate_limit:'E-posta sınırı doldu, daha sonra dene.',user_already_exists:'Bu e-posta zaten kayıtlı.',weak_password:'Şifre çok zayıf.'}[e.code]||e.message);
+ $('ok').onclick=async()=>{const n=$('un').value.trim(),email=$('em').value.trim(),password=$('pw').value;
+  if(signup&&!/^[a-zA-Z0-9_]{3,20}$/.test(n))return say2('Ad 3–20 karakter: İngilizce harf, rakam, _');
+  if(!/^\S+@\S+\.\S+$/.test(email))return say2('Geçerli bir e-posta yaz.');
+  if(password.length<6)return say2('Şifre en az 6 karakter.');
+  $('ok').disabled=true;say2('Bağlanıyor…');
+  try{const{data,error}=signup?await sb.auth.signUp({email,password,options:{data:{username:n},emailRedirectTo:back}}):await sb.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   if(data.session)await open(data.user);
+   else if(data.user?.identities?.length===0)say2('Bu e-posta zaten kayıtlı.');
+   else{tab(false);$('again').hidden=false;say2('Onay e-postası gönderildi. Gelen kutunu (ve spam) kontrol et, bağlantıya tıkla.')}
+  }catch(e){say2(tr(e));if(e.code==='email_not_confirmed')$('again').hidden=false}
+  if($('ok'))$('ok').disabled=false};
+ $('again').onclick=async()=>{const{error}=await sb.auth.resend({type:'signup',email:$('em').value.trim(),options:{emailRedirectTo:back}});say2(error?tr(error):'Tekrar gönderildi.')};
+ if(location.hash.includes('error'))say2('Onay bağlantısı geçersiz ya da süresi dolmuş.');
+ try{const{data}=await sb.auth.getSession();if(data.session)await open(data.session.user)}catch(e){say2(tr(e))}}
+async function admin(){const c=$('cover');c.style.placeContent='start center';
+ const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text||'';parent&&parent.append(e);return e};
+ const show=()=>{c.textContent='';el('b','Yönetim paneli',c)};show();
+ if(!sb)return el('span','Sunucuya ulaşılamadı.',c);
+ const{data:{session}}=await sb.auth.getSession();
+ if(!session){const em=el('input','',c),pw=el('input','',c),m=el('span','',c);em.placeholder='E-posta';pw.type='password';pw.placeholder='Şifre';el('button','Giriş yap',c).onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(error)m.textContent='Giriş olmadı: '+error.message;else admin()};return}
+ el('button','Çıkış yap',c).onclick=async()=>{await sb.auth.signOut();admin()};
+ el('button','Oyuna dön',c).onclick=()=>location.hash='';
+ const{data,error}=await sb.rpc('admin_list');if(error)return el('span',error.message+' ('+session.user.email+')',c);
+ el('span',data.length+' oyuncu',c);
+ const run=async(q,target,newdata)=>{if(!q)return;const{error}=await sb.rpc('admin_set',{target,newdata});if(error)alert(error.message);admin()};
+ for(const u of data){const box=el('div','',c);box.style.cssText='border:2px solid #f2b33d;border-radius:10px;padding:10px;width:min(420px,92vw);font-size:14px';
+  el('b',u.username||'(adsız)',box);el('div',u.email,box);const d=u.data;if(!d){el('div','Henüz kayıt yok',box);continue}
+  const inputs=[['Kasa ₺',d.cash],...['Benzin L','Motorin L','LPG L','Kurşunsuz L'].map((n,i)=>[n,d.tank?.[i]??0])].map(([n,v])=>{const l=el('label',n+' ',box);l.style.display='block';const x=el('input','',l);x.type='number';x.value=Math.round(v);x.style.width='110px';return x});
+  el('div','Müşteri: '+(d.cnt||0),box);
+  el('button','Kaydet',box).onclick=()=>{const[cash,...tank]=inputs.map(x=>+x.value||0);run(true,u.user_id,{...d,cash,tank:tank.map(t=>Math.max(0,Math.min(CAPT,t)))})};
+  const del=el('button','Kaydı sıfırla',box);del.onclick=()=>{if(del.dataset.ok)run(true,u.user_id,null);else{del.dataset.ok=1;del.textContent='Emin misin? Tekrar bas'}}}}
 (async()=>{try{
+ if(location.hash==='#yonetim')return await admin();
  addMap(await load('dm'));ground.visible=false;const world=await load('ds');sc.add(world);removeWC(world);setupWorld();splitNozzles(world);emptyShelves(world);
  buildCars(await load('dc'));await bakery();await people();cargo();hits.bk=[box(2.9,1.6,1,-9.4,.8,3.68)];furnish(world,await load('dr'),bkRoot,hits.bk[0]);makeUI();self=await avatar('');
  login(name=>{$('cover').innerHTML='<b>Benzinci Simülatörü</b><input id="nm" maxlength="12" placeholder="Adın"><button id="solo">Tek oyna</button><button id="mk">Oda kur</button><input id="kd" maxlength="5" placeholder="Oda kodu"><button id="jn">Odaya katıl</button><span id="err">Sol çubukla yürü, ekranı sürükleyip bak, nesnelere dokun.</span>';
