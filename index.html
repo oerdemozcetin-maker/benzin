@@ -20,6 +20,361 @@ button.on{background:#fff}#trig{width:100%;margin:5px 0 0;padding:13px;backgroun
 #pump{width:auto;padding:0;border:0;background:none}#trig{width:auto;margin:0;padding:14px 18px}
 #hint{left:118px;max-width:38vw;font-size:11px;padding:4px 8px;pointer-events:none}#joy{width:84px;height:84px;left:18px}#joy i{width:36px;height:36px}
 #pc{display:none;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;text-align:center}#pc.open{display:block}#pc{width:min(520px,92vw);max-height:92vh;overflow:auto}#bk>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}#pc #bk button{width:100%;margin:4px 0 0;font-size:11px;padding:7px 4px}#pc button{display:block;width:220px;margin:8px 0 0}
+</style><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style id="authcss" media="all">
+:root{--card-bg:rgba(13,34,44,.72);--gold:#f5b93b;--amber:#ff7a18;--text-muted:#9ab3c2}
+/* ===== ARKA PLAN ATMOSFERİ VE PERSPEKTİFLİ İSTASYON IZGARA DOKUSU ===== */
+    .scene-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% -10%, rgba(255, 122, 24, 0.22) 0%, rgba(245, 185, 59, 0.08) 38%, transparent 70%),
+        radial-gradient(circle at 15% 85%, rgba(18, 92, 118, 0.28) 0%, transparent 50%),
+        radial-gradient(circle at 85% 80%, rgba(255, 122, 24, 0.16) 0%, transparent 45%),
+        linear-gradient(180deg, #061017 0%, #0b1f29 58%, #07141c 100%);
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* Hareketli yumuşak ambiyans ışık küreleri */
+    .glow-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: 0.45;
+      animation: floatOrb 10s ease-in-out infinite alternate;
+    }
+    .glow-orb.amber {
+      width: 340px;
+      height: 340px;
+      top: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: radial-gradient(circle, rgba(255, 122, 24, 0.65), transparent 70%);
+    }
+    .glow-orb.petrol {
+      width: 420px;
+      height: 420px;
+      bottom: -140px;
+      right: -80px;
+      background: radial-gradient(circle, rgba(24, 138, 168, 0.45), transparent 70%);
+      animation-delay: -4s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(-50%, 0) scale(1); opacity: 0.4; }
+      100% { transform: translate(-50%, 22px) scale(1.12); opacity: 0.58; }
+    }
+
+    /* Perspektifli gece asfalt / istasyon ızgarası */
+    .perspective-grid {
+      position: absolute;
+      bottom: -35%;
+      left: -25%;
+      width: 150%;
+      height: 75%;
+      background-image:
+        linear-gradient(rgba(245, 185, 59, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245, 185, 59, 0.08) 1px, transparent 1px);
+      background-size: 56px 44px;
+      transform: perspective(480px) rotateX(68deg);
+      mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 10%, transparent 90%);
+      -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 10%, transparent 90%);
+      opacity: 0.55;
+    }
+
+    /* Ufuk çizgisi amber yansıması */
+    .horizon-line {
+      position: absolute;
+      bottom: 34%;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 5%, rgba(245, 185, 59, 0.45) 50%, transparent 95%);
+      box-shadow: 0 0 24px rgba(255, 122, 24, 0.5);
+    }
+
+    /* ===== ZORUNLU ÜYELİK & GİRİŞ MODALI ===== */
+    #auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: rgba(6, 16, 23, 0.55);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease;
+    }
+    #auth-overlay.hidden {
+      display: none;
+    }
+
+    .auth-card {
+      width: min(415px, 94vw);
+      background: var(--card-bg);
+      border: 1.5px solid rgba(245, 185, 59, 0.38);
+      border-radius: 22px;
+      padding: 28px 26px 24px;
+      box-shadow:
+        0 30px 75px rgba(0, 0, 0, 0.72),
+        0 0 36px rgba(255, 122, 24, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    /* Üstteki şık sarı-turuncu-siyah diyagonal emniyet şeridi */
+    .auth-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #f5b93b,
+        #f5b93b 10px,
+        #ff7a18 10px,
+        #ff7a18 16px,
+        #08131a 16px,
+        #08131a 26px
+      );
+      box-shadow: 0 2px 12px rgba(255, 122, 24, 0.45);
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    /* Özel Çizim SVG Logo Rozet Kutusu */
+    .auth-logo-wrap {
+      display: inline-grid;
+      place-items: center;
+      width: 80px;
+      height: 80px;
+      margin-bottom: 12px;
+      border-radius: 22px;
+      background: radial-gradient(circle at 30% 25%, rgba(245, 185, 59, 0.22), rgba(6, 16, 23, 0.85));
+      border: 1.5px solid rgba(245, 185, 59, 0.45);
+      box-shadow:
+        0 12px 28px rgba(0, 0, 0, 0.5),
+        0 0 26px rgba(255, 122, 24, 0.26),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .auth-logo-wrap svg {
+      width: 58px;
+      height: 58px;
+      filter: drop-shadow(0 4px 10px rgba(255, 122, 24, 0.35));
+    }
+
+    .auth-header h2 {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+      background: linear-gradient(135deg, #ffffff 10%, #f5b93b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .auth-header p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Giriş / Üye Ol Sekmeleri */
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(6, 16, 23, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 5px;
+      border-radius: 13px;
+      margin-bottom: 18px;
+    }
+    .auth-tab {
+      padding: 10px;
+      background: transparent;
+      color: #8ea7b3;
+      border: 0;
+      border-radius: 9px;
+      font: 700 13px 'Inter', system-ui, sans-serif;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+    .auth-tab:hover:not(.active) {
+      color: #dce9f2;
+    }
+    .auth-tab.active {
+      background: linear-gradient(135deg, var(--gold) 0%, var(--amber) 100%);
+      color: #081218;
+      box-shadow: 0 4px 14px rgba(255, 122, 24, 0.35);
+    }
+
+    /* Form Alanları */
+    .auth-field {
+      margin-bottom: 14px;
+    }
+    .auth-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #c8dae4;
+      margin-bottom: 6px;
+    }
+    .auth-field input {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(6, 16, 23, 0.82);
+      border: 1.5px solid rgba(64, 108, 128, 0.55);
+      border-radius: 11px;
+      color: #ffffff;
+      font: 500 14px 'Inter', system-ui, sans-serif;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    .auth-field input:focus {
+      background: rgba(8, 22, 31, 0.96);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(245, 185, 59, 0.18), 0 0 14px rgba(255, 122, 24, 0.15);
+    }
+    .auth-field input::placeholder {
+      color: #5b7988;
+    }
+
+    .auth-msg {
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: center;
+      min-height: 18px;
+      margin-bottom: 8px;
+      color: #ff8e7a;
+    }
+    .auth-msg.ok {
+      color: #7bf5a3;
+    }
+
+    .auth-submit {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--amber) 100%);
+      color: #081218;
+      border: 0;
+      border-radius: 12px;
+      font: 800 14.5px 'Inter', system-ui, sans-serif;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(255, 122, 24, 0.34);
+      transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+    .auth-submit:hover {
+      filter: brightness(1.07);
+      box-shadow: 0 10px 28px rgba(255, 122, 24, 0.48);
+    }
+    .auth-submit:active {
+      transform: scale(0.98);
+    }
+
+    /* Zorunlu Üyelik Kilit Notu */
+    .auth-required-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      font-weight: 500;
+      color: #8ca6b5;
+    }
+    .auth-required-note svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--gold);
+      fill: none;
+      stroke-width: 2.2;
+      flex-shrink: 0;
+    }
+
+    /* Toast Bildirim */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      z-index: 40;
+      background: rgba(11, 31, 41, 0.94);
+      color: var(--gold);
+      border: 1px solid rgba(245, 185, 59, 0.5);
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Mobil Yatay (Landscape) Ekran Uyumu */
+    @media (max-height: 500px) {
+      .auth-card {
+        padding: 18px 22px 16px;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+      .auth-logo-wrap {
+        width: 54px;
+        height: 54px;
+        border-radius: 15px;
+        margin-bottom: 8px;
+      }
+      .auth-logo-wrap svg {
+        width: 38px;
+        height: 38px;
+      }
+      .auth-header {
+        margin-bottom: 10px;
+      }
+      .auth-header h2 {
+        font-size: 18px;
+      }
+      .auth-tabs {
+        margin-bottom: 12px;
+      }
+      .auth-field {
+        margin-bottom: 9px;
+      }
+      .auth-field input {
+        padding: 9px 12px;
+      }
+      .auth-required-note {
+        margin-top: 10px;
+        padding-top: 8px;
+      }
+    }
+  
+#cover .auth-card{margin:auto;position:relative;z-index:1;text-align:left;font-size:14px;width:min(415px,92vw)}
+#cover .auth-card button{margin:0;width:100%}#cover .auth-card input{text-align:left}#cover .auth-card [hidden]{display:none}
+#cover #ver,#cover #again{margin-bottom:8px}
+#cover:has(.auth-card){place-content:safe center}
+@media(max-height:520px){#cover .auth-logo-wrap,#cover .auth-header p,#cover .auth-required-note{display:none}#cover .auth-card{padding:16px 18px 12px}#cover .auth-header,#cover .auth-tabs,#cover .auth-field{margin-bottom:7px}#cover .auth-field label{margin-bottom:2px}#cover .auth-field input,#cover .auth-submit,#cover .auth-tab{padding-top:7px;padding-bottom:7px}#cover .auth-msg{margin-bottom:2px}}
+body:has(.auth-card)>button.fs{top:10px!important;left:auto!important;right:12px;background:#0b1f29e0;color:#f5b93b;border:1px solid #f5b93b77;border-radius:12px}
+
+body:not(.girdi) #rot{display:none!important}
 </style></head><body>
 <div class="p" id="top"><span>Kasa <b id="cash"></b></span><span>Depo <b id="stock"></b></span><span>Müşteri <b id="cnt"></b></span><button id="view">1./3. şahıs</button></div>
 <div class="p" id="ord"></div>
@@ -543,27 +898,87 @@ setInterval(()=>{if(!host)save();cloud()},5000);addEventListener('visibilitychan
 async function enter(u,menu){const{data,error}=await sb.from('saves').select('data').eq('user_id',u.id).maybeSingle();if(error)throw error;
  if(data){Object.assign(S,data.data);S.boxes.forEach(q=>q.who=null);fix()}user=u;menu(u.user_metadata.username)}
 async function login(menu){const c=$('cover');
- c.innerHTML=`<div style="background:#182631;border:1px solid #38515d;border-radius:20px;padding:18px;width:min(380px,92vw);display:grid;gap:7px"><b style="letter-spacing:2px;color:#b8f36b">⛽ BENZİNCİ</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="tin">Giriş yap</button><button id="tup">Üye ol</button></div><input id="un" maxlength="20" placeholder="Kullanıcı adı" autocomplete="username"><input id="em" type="email" placeholder="E-posta" autocomplete="email"><input id="pw" type="password" placeholder="Şifre (en az 6)"><button id="ok"></button><button id="again" hidden>Onay e-postasını tekrar gönder</button><button id="guest">Misafir oyna</button><span id="lm" style="font-size:13px"></span></div>`;
+ c.innerHTML=`<div class="scene-bg" aria-hidden="true">
+    <div class="glow-orb amber"></div>
+    <div class="glow-orb petrol"></div>
+    <div class="horizon-line"></div>
+    <div class="perspective-grid"></div>
+  </div><div class="auth-card"><div class="auth-header"><div class="auth-logo-wrap" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="goldAmber" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffe082"/>
+                <stop offset="48%" stop-color="#f5b93b"/>
+                <stop offset="100%" stop-color="#ff7a18"/>
+              </linearGradient>
+              <linearGradient id="metalDark" x1="16" y1="12" x2="40" y2="54" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#193b4a"/>
+                <stop offset="100%" stop-color="#0a1c24"/>
+              </linearGradient>
+              <linearGradient id="screenGlow" x1="18" y1="18" x2="36" y2="28" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fff3c4"/>
+                <stop offset="100%" stop-color="#ffb347"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Üst Işıklı Kanopi Çizgisi -->
+            <path d="M8 14L32 5L56 14" stroke="url(#goldAmber)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M13 15.5H51" stroke="#f5b93b" stroke-width="1.5" stroke-opacity="0.45" stroke-linecap="round"/>
+
+            <!-- Pompa Ana Gövdesi -->
+            <rect x="14" y="18" width="26" height="36" rx="4.5" fill="url(#metalDark)" stroke="url(#goldAmber)" stroke-width="2.4"/>
+
+            <!-- Dijital Fiyat/Litre Ekranı -->
+            <rect x="19" y="23" width="16" height="10" rx="2" fill="url(#screenGlow)"/>
+            <rect x="21" y="26" width="7" height="2" rx="1" fill="#0d222c"/>
+            <rect x="21" y="29.5" width="12" height="1.5" rx="0.75" fill="#7a3e00" fill-opacity="0.7"/>
+
+            <!-- Gövde Şeritleri -->
+            <path d="M19 39H35" stroke="#f5b93b" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/>
+            <path d="M19 44H29" stroke="#ff7a18" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/>
+
+            <!-- Taban Platformu -->
+            <rect x="10" y="53" width="34" height="4.5" rx="2.25" fill="url(#goldAmber)"/>
+
+            <!-- Hortum ve Tabanca -->
+            <path d="M40 28H44.5C47 28 49 30 49 32.5V43.5C49 46 51 47.5 53 47.5C54.8 47.5 56 46 56 44V27.5L51.5 22"
+                  stroke="url(#goldAmber)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="47" y="20" width="5.5" height="9" rx="1.8" transform="rotate(-12 47 20)" fill="url(#goldAmber)"/>
+
+            <!-- Küçük Yakıt Damlası Vurgusu -->
+            <path d="M33.5 46.5C33.5 48.2 32.2 49.5 30.8 49.5C29.4 49.5 28.2 48.2 28.2 46.5C28.2 44.8 30.8 42.2 30.8 42.2C30.8 42.2 33.5 44.8 33.5 46.5Z"
+                  fill="url(#goldAmber)"/>
+          </svg></div><h2>Benzinci Simülatörü</h2><p>İstasyonuna erişmek için giriş yap veya üye ol.</p></div><div class="auth-tabs"><button type="button" class="auth-tab" id="tin">Giriş Yap</button><button type="button" class="auth-tab" id="tup">Üye Ol</button></div><div class="auth-field" id="emf"><label for="em">E-posta</label><input id="em" type="email" placeholder="ornek@mail.com" autocomplete="email"></div><div class="auth-field" id="unf"><label for="un">Kullanıcı Adı</label><input id="un" maxlength="20" placeholder="Örn: yildiz_petrol" autocomplete="username"></div><div class="auth-field" ><label for="pw">Şifre</label><input id="pw" type="password" placeholder="En az 6 karakter"></div><div class="auth-field" id="codef" hidden><label for="code">E-postadaki Kod</label><input id="code" inputmode="numeric" maxlength="10" autocomplete="one-time-code"></div><div class="auth-msg" id="lm"></div><button class="auth-submit" id="ver" hidden>Kodu Onayla</button><button class="auth-submit" id="again" hidden>Kodu Tekrar Gönder</button><button class="auth-submit" id="ok"></button><div class="auth-required-note">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <span>Oyuna giriş için üyelik zorunludur.</span></div></div>`;
  let signup=false;const say2=t=>$('lm').textContent=t,back=location.origin+location.pathname;
- const tab=up=>{signup=up;$('un').style.display=up?'':'none';$('tin').className=up?'':'on';$('tup').className=up?'on':'';$('ok').textContent=up?'Hesap oluştur':'Giriş yap';$('pw').autocomplete=up?'new-password':'current-password';$('again').hidden=true;say2('')};
+ const tab=up=>{signup=up;$('emf').style.display=up?'':'none';$('tin').className='auth-tab'+(up?'':' active');$('tup').className='auth-tab'+(up?' active':'');$('ok').textContent=up?'Hesap Oluştur':'Giriş Yap';$('pw').autocomplete=up?'new-password':'current-password';$('again').hidden=$('codef').hidden=$('ver').hidden=true;say2('')};
+ const askCode=()=>{$('again').hidden=$('codef').hidden=$('ver').hidden=false};
  $('tin').onclick=()=>tab(false);$('tup').onclick=()=>tab(true);tab(false);
- $('guest').onclick=()=>menu('');
+ c.querySelector('.auth-card').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$(e.target.id==='code'?'ver':'ok').click()};
  if(!sb){say2('Sunucuya ulaşılamadı.');$('ok').disabled=true;return}
  const open=u=>enter(u,()=>menu(u.user_metadata.username||'Oyuncu'));
- const tr=e=>({invalid_credentials:'E-posta veya şifre hatalı.',email_not_confirmed:'Önce e-postandaki onay bağlantısına tıkla.',email_address_not_authorized:'Sunucu bu adrese henüz e-posta gönderemiyor (SMTP ayarı gerekli).',over_email_send_rate_limit:'E-posta sınırı doldu, daha sonra dene.',user_already_exists:'Bu e-posta zaten kayıtlı.',weak_password:'Şifre çok zayıf.'}[e.code]||e.message);
- $('ok').onclick=async()=>{const n=$('un').value.trim(),email=$('em').value.trim(),password=$('pw').value;
-  if(signup&&!/^[a-zA-Z0-9_]{3,20}$/.test(n))return say2('Ad 3–20 karakter: İngilizce harf, rakam, _');
-  if(!/^\S+@\S+\.\S+$/.test(email))return say2('Geçerli bir e-posta yaz.');
+ const tr=e=>({invalid_credentials:'E-posta veya şifre hatalı.',email_not_confirmed:'Önce e-postandaki onay bağlantısına tıkla.',email_address_not_authorized:'Sunucu bu adrese henüz e-posta gönderemiyor (SMTP ayarı gerekli).',otp_expired:'Kod yanlış ya da süresi dolmuş.',over_email_send_rate_limit:'E-posta sınırı doldu, daha sonra dene.',user_already_exists:'Bu e-posta zaten kayıtlı.',weak_password:'Şifre çok zayıf.'}[e.code]||e.message);
+ $('ok').onclick=async()=>{const n=$('un').value.trim(),password=$('pw').value;let email=$('em').value.trim();
+  if(!/^[a-zA-Z0-9_]{3,20}$/.test(n))return say2('Ad 3–20 karakter: İngilizce harf, rakam, _');
+  if(signup&&!/^\S+@\S+\.\S+$/.test(email))return say2('Geçerli bir e-posta yaz.');
   if(password.length<6)return say2('Şifre en az 6 karakter.');
   $('ok').disabled=true;say2('Bağlanıyor…');
-  try{const{data,error}=signup?await sb.auth.signUp({email,password,options:{data:{username:n},emailRedirectTo:back}}):await sb.auth.signInWithPassword({email,password});
+  try{if(signup){const t=await sb.rpc('username_taken',{uname:n});if(t.error)throw t.error;if(t.data){$('ok').disabled=false;return say2('Bu kullanıcı adı alınmış.')}}
+   else{const t=await sb.rpc('login_email',{uname:n,pass:password});if(t.error)throw t.error;if(!t.data){$('ok').disabled=false;return say2('Kullanıcı adı veya şifre hatalı.')}email=$('em').value=t.data}
+   const{data,error}=signup?await sb.auth.signUp({email,password,options:{data:{username:n},emailRedirectTo:back}}):await sb.auth.signInWithPassword({email,password});
    if(error)throw error;
    if(data.session)await open(data.user);
    else if(data.user?.identities?.length===0)say2('Bu e-posta zaten kayıtlı.');
-   else{tab(false);$('again').hidden=false;say2('Onay e-postası gönderildi. Gelen kutunu (ve spam) kontrol et, bağlantıya tıkla.')}
-  }catch(e){say2(tr(e));if(e.code==='email_not_confirmed')$('again').hidden=false}
+   else{tab(false);askCode();say2('E-postana kod gönderdik (spam’e de bak). Kodu yaz.')}
+  }catch(e){say2(tr(e));if(e.code==='email_not_confirmed'){askCode();say2('E-postan onaylı değil. Kodu yaz ya da tekrar gönder.')}}
   if($('ok'))$('ok').disabled=false};
- $('again').onclick=async()=>{const{error}=await sb.auth.resend({type:'signup',email:$('em').value.trim(),options:{emailRedirectTo:back}});say2(error?tr(error):'Tekrar gönderildi.')};
+ $('ver').onclick=async()=>{const token=$('code').value.replace(/\D/g,'');if(!token)return say2('Kodu yaz.');say2('Kontrol ediliyor…');
+  try{const{data,error}=await sb.auth.verifyOtp({email:$('em').value.trim(),token,type:'email'});if(error)throw error;await open(data.user)}catch(e){say2(tr(e))}};
+ $('again').onclick=async()=>{const{error}=await sb.auth.resend({type:'signup',email:$('em').value.trim(),options:{emailRedirectTo:back}});say2(error?tr(error):'Yeni kod gönderildi.')};
  if(location.hash.includes('error'))say2('Onay bağlantısı geçersiz ya da süresi dolmuş.');
  try{const{data}=await sb.auth.getSession();if(data.session)await open(data.session.user)}catch(e){say2(tr(e))}}
 async function admin(){const c=$('cover');c.style.placeContent='start center';
@@ -587,7 +1002,7 @@ async function admin(){const c=$('cover');c.style.placeContent='start center';
  if(location.hash==='#yonetim')return await admin();
  addMap(await load('dm'));ground.visible=false;const world=await load('ds');sc.add(world);removeWC(world);setupWorld();splitNozzles(world);emptyShelves(world);
  buildCars(await load('dc'));await bakery();await people();cargo();hits.bk=[box(2.9,1.6,1,-9.4,.8,3.68)];furnish(world,await load('dr'),bkRoot,hits.bk[0]);makeUI();self=await avatar('');
- login(name=>{$('cover').innerHTML='<b>Benzinci Simülatörü</b><input id="nm" maxlength="12" placeholder="Adın"><button id="solo">Tek oyna</button><button id="mk">Oda kur</button><input id="kd" maxlength="5" placeholder="Oda kodu"><button id="jn">Odaya katıl</button><span id="err">Sol çubukla yürü, ekranı sürükleyip bak, nesnelere dokun.</span>';
+ login(name=>{document.body.classList.add('girdi');$('cover').innerHTML='<b>Benzinci Simülatörü</b><input id="nm" maxlength="12" placeholder="Adın"><button id="solo">Tek oyna</button><button id="mk">Oda kur</button><input id="kd" maxlength="5" placeholder="Oda kodu"><button id="jn">Odaya katıl</button><span id="err">Sol çubukla yürü, ekranı sürükleyip bak, nesnelere dokun.</span>';
  const go=async mode=>{myName=okName($('nm').value);const bs=[...$('cover').querySelectorAll('button')];bs.forEach(b=>b.disabled=true);
   try{if(mode){if(!window.Peer)throw Error('Online kütüphanesi yüklenemedi.');$('err').textContent='Bağlanıyor…';
     if(mode==='mk'){await makeRoom()}else{const k=$('kd').value.trim().toUpperCase();if(k.length!==5)throw Error('5 haneli oda kodunu yaz.');await joinRoom(k)}online=true}
