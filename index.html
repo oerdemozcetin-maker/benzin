@@ -1002,13 +1002,15 @@ async function admin(){const c=$('cover');c.style.placeContent='start center';
  if(location.hash==='#yonetim')return await admin();
  addMap(await load('dm'));ground.visible=false;const world=await load('ds');sc.add(world);removeWC(world);setupWorld();splitNozzles(world);emptyShelves(world);
  buildCars(await load('dc'));await bakery();await people();cargo();hits.bk=[box(2.9,1.6,1,-9.4,.8,3.68)];furnish(world,await load('dr'),bkRoot,hits.bk[0]);makeUI();self=await avatar('');
- login(name=>{document.body.classList.add('girdi');$('cover').innerHTML='<b>Benzinci Simülatörü</b><input id="nm" maxlength="12" placeholder="Adın"><button id="solo">Tek oyna</button><button id="mk">Oda kur</button><input id="kd" maxlength="5" placeholder="Oda kodu"><button id="jn">Odaya katıl</button><span id="err">Sol çubukla yürü, ekranı sürükleyip bak, nesnelere dokun.</span>';
+ login(name=>{document.body.classList.add('girdi');$('cover').innerHTML='<b>Benzinci Simülatörü</b><div id="who" style="font-size:18px;font-weight:800;color:#f5b93b"></div><input id="nm" hidden><button id="out" style="position:fixed;top:10px;right:12px;width:auto;margin:0;background:#e53935;color:#fff;border-color:#e53935">Çıkış yap</button><button id="solo">Tek oyna</button><button id="mk">Oda kur</button><input id="kd" maxlength="5" placeholder="Oda kodu"><button id="jn">Odaya katıl</button><span id="err">Sol çubukla yürü, ekranı sürükleyip bak, nesnelere dokun.</span>';
  const go=async mode=>{myName=okName($('nm').value);const bs=[...$('cover').querySelectorAll('button')];bs.forEach(b=>b.disabled=true);
   try{if(mode){if(!window.Peer)throw Error('Online kütüphanesi yüklenemedi.');$('err').textContent='Bağlanıyor…';
     if(mode==='mk'){await makeRoom()}else{const k=$('kd').value.trim().toUpperCase();if(k.length!==5)throw Error('5 haneli oda kodunu yaz.');await joinRoom(k)}online=true}
    $('cover').remove();if(mode==='mk')say('Oda kodu: '+code+'. Arkadaşların bu kodla katılsın.');frame()}
   catch(e){peer?.destroy();peer=host=null;code='';myId='host';bs.forEach(b=>b.disabled=false);$('err').textContent='Olmadı: '+(e.message||e.type)}};
- $('nm').value=name.slice(0,12);$('solo').onclick=()=>go();$('mk').onclick=()=>go('mk');$('jn').onclick=()=>go('jn');
+ $('nm').value=name.slice(0,12);$('who').textContent='👤 '+name;
+ $('out').onclick=async()=>{$('out').disabled=true;save();await cloud();if(JSON.stringify(S)!==sent){$('out').disabled=false;$('err').textContent='Kayıt gönderilemedi, internetini kontrol et.';return}
+  user=null;host={open:false};await sb.auth.signOut({scope:'local'});try{localStorage.removeItem('benz')}catch(e){}location.reload()};$('solo').onclick=()=>go();$('mk').onclick=()=>go('mk');$('jn').onclick=()=>go('jn');
  });
 }catch(e){$('cover').textContent='Oyun açılamadı: '+e.message}})();
 
