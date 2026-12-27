@@ -381,16 +381,16 @@ body:not(.girdi) #rot{display:none!important}
 <div class="p" id="hint"><div id="msg"></div></div>
 <div class="p" id="pump"><button id="trig">Basılı tut: doldur</button></div>
 <div class="p" id="pc"><b>İstasyon bilgisayarı</b><div id="pcinfo"></div><div id="fuels"></div><button id="up">Hızlı pompa</button><button id="pcx">Kapat</button></div>
-<div id="joy"><i></i></div><div id="cover">İstasyon yükleniyor…</div>
+<div id="joy"><i></i></div><div id="cover"></div>
 <script>{const el=document.documentElement,go=el.requestFullscreen||el.webkitRequestFullscreen;
 addEventListener('pointerup',async e=>{if(!go||location.hash==='#yonetim'||document.fullscreenElement||document.webkitFullscreenElement||e.target.closest('input,label,select'))return;
  try{await go.call(el,{navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}},true)}
 addEventListener('hashchange',()=>location.reload())</script>
 <script>
-window.hata=m=>{const c=document.getElementById('cover');if(c&&c.textContent.includes('yükleniyor'))c.textContent='Oyun açılamadı: '+m};
+window.hata=m=>{const c=document.getElementById('cover');if(c&&!c.firstElementChild)c.textContent='Oyun açılamadı: '+m};
 addEventListener('error',e=>hata(e.message||'dosya yüklenemedi'));
 addEventListener('unhandledrejection',e=>hata(e.reason?.message||e.reason));
-setTimeout(()=>{const c=document.getElementById('cover');if(c&&c.textContent.includes('yükleniyor'))c.textContent+=' (uzun sürdü: internetini kontrol edip sayfayı yenile)'},30000);
+setTimeout(()=>{const c=document.getElementById('cover');if(c&&!c.firstElementChild)c.textContent+=' (uzun sürdü: internetini kontrol edip sayfayı yenile)'},30000);
 </script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script crossorigin="anonymous" src="https://unpkg.com/three@0.147.0/build/three.min.js"><\/script>')</script>
@@ -1131,8 +1131,7 @@ async function plots(){const P=[[0,0,0],[0,60,0],[66,0,Math.PI],[66,60,Math.PI]]
    return}},400)}
 (async()=>{try{
  if(location.hash==='#yonetim')return await admin();
- addMap(await load('dm'));ground.visible=false;const world=await load('ds');sc.add(world);removeWC(world);setupWorld();splitNozzles(world);emptyShelves(world);
- buildCars(await load('dc'));await bakery();await people();cargo();hits.bk=[box(2.9,1.6,1,-9.4,.8,3.68)];furnish(world,await load('dr'),bkRoot,hits.bk[0]);makeUI();self=await avatar('');try{gfx()}catch(e){console.error(e)}try{city()}catch(e){console.error(e)}
+ let built;const hazir=new Promise(ok=>built=ok);
  login(name=>{document.body.classList.add('girdi');$('cover').innerHTML=`<style>#menu{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:12px;box-sizing:border-box;background:linear-gradient(180deg,#14143a,#4a2350 62%,#b4512f);color:#f6f3ee;text-align:left}
 #menu main{width:min(900px,100%);box-sizing:border-box;padding:clamp(12px,3vh,28px) 24px;border-radius:26px;border:1px solid #ffbe5a59;background:#0d101eee;display:flex;flex-direction:column;gap:clamp(8px,2.5vh,20px)}
 #menu header,#menu .usr{display:flex;align-items:center;gap:12px}#menu h1{margin:0;font-size:clamp(22px,6vh,38px)}#menu h1 span{color:#ffb52e}#menu .ic{display:flex;padding:10px;border-radius:16px;background:linear-gradient(135deg,#ffc247,#ff8a1f);color:#2a1400}
@@ -1164,8 +1163,8 @@ async function plots(){const P=[[0,0,0],[0,60,0],[66,0,Math.PI],[66,60,Math.PI]]
    if(r.founder||boss){const x=add('button','Odayı sil',b,()=>{if(!x.dataset.ok){x.dataset.ok=1;x.textContent='Emin misin? İstasyon silinir';return}call('room_delete',{rcode:r.code}).then(showRooms,fail)});x.className='del'}
    add('b','Oda günlüğü',b);for(const l of I.log)add('div',new Date(l.at).toLocaleString('tr-TR')+' · '+l.line,b);if(!I.log.length)add('div','Henüz işlem yok.',b)};
  const lock=v=>$('cover').querySelectorAll('button').forEach(b=>b.disabled=v);
- const go=async k=>{myName=okName($('nm').value);lock(true);
-  try{if(k){if(!window.Peer)throw Error('Online kütüphanesi yüklenemedi.');$('err').textContent='Bağlanıyor…';await enterRoom(k);online=true;try{const p=JSON.parse(sessionStorage.getItem('benz_pos'));sessionStorage.removeItem('benz_pos');if(p)Object.assign(me,p)}catch(e){}plots().catch(console.error)}
+ const go=async k=>{myName=okName($('nm').value);lock(true);$('err').textContent='Hazırlanıyor…';
+  try{await hazir;$('err').textContent='';if(k){if(!window.Peer)throw Error('Online kütüphanesi yüklenemedi.');$('err').textContent='Bağlanıyor…';await enterRoom(k);online=true;try{const p=JSON.parse(sessionStorage.getItem('benz_pos'));sessionStorage.removeItem('benz_pos');if(p)Object.assign(me,p)}catch(e){}plots().catch(console.error)}
    $('cover').remove();if(k)say('Oda kodu: '+code+'. Şifreyi arkadaşlarına söyle.');frame()}
   catch(e){lock(false);fail(e)}};
  $('nm').value=name.slice(0,12);$('who').textContent='👤 '+name;
@@ -1175,6 +1174,10 @@ async function plots(){const P=[[0,0,0],[0,60,0],[66,0,Math.PI],[66,60,Math.PI]]
  $('jn').onclick=async()=>{lock(true);try{const k=$('kd').value.trim().toUpperCase(),m=await call('room_join',{rcode:k,pass:$('jp').value});if(m!=='ok')throw Error(m);await go(k)}catch(e){lock(false);fail(e)}};
  let back2='';try{back2=sessionStorage.getItem('benz_room');sessionStorage.removeItem('benz_room')}catch(e){}if(back2)go(back2);
  });
+ await new Promise(r=>setTimeout(r,60));
+ addMap(await load('dm'));ground.visible=false;const world=await load('ds');sc.add(world);removeWC(world);setupWorld();splitNozzles(world);emptyShelves(world);
+ buildCars(await load('dc'));await bakery();await people();cargo();hits.bk=[box(2.9,1.6,1,-9.4,.8,3.68)];furnish(world,await load('dr'),bkRoot,hits.bk[0]);makeUI();self=await avatar('');try{gfx()}catch(e){console.error(e)}try{city()}catch(e){console.error(e)}
+ built();
 }catch(e){$('cover').textContent='Oyun açılamadı: '+e.message}})();
 
 }catch(e){hata(e.message);console.error(e)}
