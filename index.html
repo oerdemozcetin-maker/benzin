@@ -415,11 +415,11 @@ const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z);
 window.createImageBitmap=undefined;
 const SB_URL='https://jbpjazenxjdqdsttinjh.supabase.co',SB_KEY='sb_publishable_ZxX3mlfxhAgO8NO7TJBGjg_KYTj5nAa';
 const BUY=[40,43,22,42],BASE=[55,58,30,57],CAPT=600;
-let S={cash:1000,cnt:0,up:0};try{Object.assign(S,JSON.parse(localStorage.getItem('benz')))}catch(e){}
+let S={cash:1000,cnt:0,up:0},rev=null,stale=false;try{Object.assign(S,JSON.parse(localStorage.getItem('benz')))}catch(e){}
 function fix(){if(!S.tank)S.tank=Array(4).fill(Math.min(CAPT,(S.stock??600)/4));delete S.stock;if(!S.sell)S.sell=[...BASE];if(S.v!==2){S.furn={};S.v=2}}
 fix();
 const demand=f=>{const r=S.sell[f]/BASE[f];return r<=1.1?1:Math.max(0,1-(r-1.1)/.4)};
-const save=()=>{try{localStorage.setItem('benz',JSON.stringify(S))}catch(e){}};
+const save=()=>{if(stale)return;try{localStorage.setItem('benz',JSON.stringify(S))}catch(e){}};
 const R=new THREE.WebGLRenderer({antialias:true});R.outputEncoding=THREE.sRGBEncoding;R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
 const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fc4dd);sc.fog=new THREE.Fog(0x9fc4dd,60,220);
 const cam=new THREE.PerspectiveCamera(48,1,.1,400);
@@ -893,10 +893,10 @@ function frame(){const dt=Math.min(clock.getDelta(),.05);
  R.render(sc,cam);requestAnimationFrame(frame)}
 const sb=window.supabase&&SB_URL.startsWith('http')?window.supabase.createClient(SB_URL,SB_KEY):null;
 let user=null,sent='';
-async function cloud(){if(!user||host)return;const j=JSON.stringify(S);if(j===sent)return;const{error}=await sb.from('saves').upsert({user_id:user.id,data:JSON.parse(j),updated_at:new Date().toISOString()});if(error)note('Sunucuya kaydedilemedi.');else sent=j}
+async function cloud(){if(!user||host||stale||rev===null)return;const j=JSON.stringify(S);if(j===sent)return;const{error}=await sb.from('saves').upsert({user_id:user.id,data:JSON.parse(j),rev,updated_at:new Date().toISOString()});if(error){if(String(error.message).includes('STALE_SAVE'))await beat();else note('Sunucuya kaydedilemedi.')}else sent=j}
 setInterval(()=>{if(!host)save();cloud()},5000);addEventListener('visibilitychange',()=>{if(!host)save();cloud()});
-async function enter(u,menu){const{data,error}=await sb.from('saves').select('data').eq('user_id',u.id).maybeSingle();if(error)throw error;
- if(data){Object.assign(S,data.data);S.boxes.forEach(q=>q.who=null);fix()}user=u;await beat();menu(u.user_metadata.username)}
+async function enter(u,menu){const h=await sb.rpc('heartbeat',{claim:false});if(h.error)throw h.error;rev=h.data.rev;const{data,error}=await sb.from('saves').select('data').eq('user_id',u.id).maybeSingle();if(error)throw error;
+ if(data){Object.assign(S,data.data);S.boxes.forEach(q=>q.who=null);fix()}else{for(const k in S)delete S[k];Object.assign(S,{cash:1000,cnt:0,up:0,furn:{},v:2,bread:{},boxes:[]});fix()}user=u;await beat();menu(u.user_metadata.username)}
 async function login(menu){const c=$('cover');
  c.innerHTML=`<div class="scene-bg" aria-hidden="true">
     <div class="glow-orb amber"></div>
@@ -961,7 +961,7 @@ async function login(menu){const c=$('cover');
  c.querySelector('.auth-card').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$(e.target.id==='code'?'ver':'ok').click()};
  if(!sb){say2('Sunucuya ulaşılamadı.');$('ok').disabled=true;return}
  const open=u=>enter(u,()=>menu(u.user_metadata.username||'Oyuncu'));
- const tr=e=>({invalid_credentials:'E-posta veya şifre hatalı.',email_not_confirmed:'Önce e-postandaki onay bağlantısına tıkla.',email_address_not_authorized:'Sunucu bu adrese henüz e-posta gönderemiyor (SMTP ayarı gerekli).',otp_expired:'Kod yanlış ya da süresi dolmuş.',over_email_send_rate_limit:'E-posta sınırı doldu, daha sonra dene.',user_already_exists:'Bu e-posta zaten kayıtlı.',weak_password:'Şifre çok zayıf.'}[e.code]||e.message);
+ const tr=e=>({invalid_credentials:'E-posta veya şifre hatalı.',email_not_confirmed:'Önce e-postandaki onay bağlantısına tıkla.',email_address_not_authorized:'Sunucu bu adrese henüz e-posta gönderemiyor (SMTP ayarı gerekli).',otp_expired:'Kod yanlış ya da süresi dolmuş.',over_email_send_rate_limit:'E-posta sınırı doldu, daha sonra dene.',user_already_exists:'Bu e-posta zaten kayıtlı.',weak_password:'Şifre çok zayıf.',unexpected_failure:'İşlem olmadı. Bu kullanıcı adı alınmış olabilir.'}[e.code]||e.message);
  $('ok').onclick=async()=>{const n=$('un').value.trim(),password=$('pw').value;let email=$('em').value.trim();
   if(!/^[a-zA-Z0-9_]{3,20}$/.test(n))return say2('Ad 3–20 karakter: İngilizce harf, rakam, _');
   if(signup&&!/^\S+@\S+\.\S+$/.test(email))return say2('Geçerli bir e-posta yaz.');
@@ -981,7 +981,9 @@ async function login(menu){const c=$('cover');
  $('again').onclick=async()=>{const{error}=await sb.auth.resend({type:'signup',email:$('em').value.trim(),options:{emailRedirectTo:back}});say2(error?tr(error):'Yeni kod gönderildi.')};
  if(location.hash.includes('error'))say2('Onay bağlantısı geçersiz ya da süresi dolmuş.');
  try{const{data}=await sb.auth.getSession();if(data.session)await open(data.session.user)}catch(e){say2(tr(e))}}
-async function beat(){if(!user||!sb)return;const{data:r,error}=await sb.rpc('heartbeat',{claim:!host});if(error||!r)return;
+async function beat(){if(!user||!sb||stale)return;let{data:r,error}=await sb.rpc('heartbeat',{claim:false});if(error||!r)return;
+ if(rev!==null&&r.rev!==rev&&!host){stale=true;location.reload();return}
+ if(!host){({data:r,error}=await sb.rpc('heartbeat',{claim:true}));if(error||!r)return}
  if(r.banned||r.maint){if(!$('stop')){const d=document.createElement('div');d.id='stop';d.style.cssText='position:fixed;inset:0;z-index:20;background:#101820;color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px';
    d.innerHTML='<b style="font-size:22px"></b><button>Tekrar dene</button>';d.firstChild.textContent=r.banned?'⛔ Hesabın engellendi.':'🔧 Oyun bakımda, birazdan tekrar dene.';d.lastChild.onclick=()=>location.reload();document.body.append(d)}return}
  $('stop')?.remove();r.buy.forEach((v,i)=>BUY[i]=+v);
