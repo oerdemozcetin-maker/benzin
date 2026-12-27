@@ -896,7 +896,7 @@ let user=null,sent='';
 async function cloud(){if(!user||host)return;const j=JSON.stringify(S);if(j===sent)return;const{error}=await sb.from('saves').upsert({user_id:user.id,data:JSON.parse(j),updated_at:new Date().toISOString()});if(error)note('Sunucuya kaydedilemedi.');else sent=j}
 setInterval(()=>{if(!host)save();cloud()},5000);addEventListener('visibilitychange',()=>{if(!host)save();cloud()});
 async function enter(u,menu){const{data,error}=await sb.from('saves').select('data').eq('user_id',u.id).maybeSingle();if(error)throw error;
- if(data){Object.assign(S,data.data);S.boxes.forEach(q=>q.who=null);fix()}user=u;menu(u.user_metadata.username)}
+ if(data){Object.assign(S,data.data);S.boxes.forEach(q=>q.who=null);fix()}user=u;await beat();menu(u.user_metadata.username)}
 async function login(menu){const c=$('cover');
  c.innerHTML=`<div class="scene-bg" aria-hidden="true">
     <div class="glow-orb amber"></div>
@@ -981,23 +981,51 @@ async function login(menu){const c=$('cover');
  $('again').onclick=async()=>{const{error}=await sb.auth.resend({type:'signup',email:$('em').value.trim(),options:{emailRedirectTo:back}});say2(error?tr(error):'Yeni kod gönderildi.')};
  if(location.hash.includes('error'))say2('Onay bağlantısı geçersiz ya da süresi dolmuş.');
  try{const{data}=await sb.auth.getSession();if(data.session)await open(data.session.user)}catch(e){say2(tr(e))}}
-async function admin(){const c=$('cover');c.style.placeContent='start center';
- const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text||'';parent&&parent.append(e);return e};
- const show=()=>{c.textContent='';el('b','Yönetim paneli',c)};show();
+async function beat(){if(!user||!sb)return;const{data:r,error}=await sb.rpc('heartbeat',{claim:!host});if(error||!r)return;
+ if(r.banned||r.maint){if(!$('stop')){const d=document.createElement('div');d.id='stop';d.style.cssText='position:fixed;inset:0;z-index:20;background:#101820;color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px';
+   d.innerHTML='<b style="font-size:22px"></b><button>Tekrar dene</button>';d.firstChild.textContent=r.banned?'⛔ Hesabın engellendi.':'🔧 Oyun bakımda, birazdan tekrar dene.';d.lastChild.onclick=()=>location.reload();document.body.append(d)}return}
+ $('stop')?.remove();r.buy.forEach((v,i)=>BUY[i]=+v);
+ if(+r.bonus){S.cash+=+r.bonus;save();cloud();announce((r.bonus>0?'🎁 Hesabına ':'Hesabından ')+Math.abs(r.bonus)+' ₺ '+(r.bonus>0?'eklendi.':'düşüldü.'))}
+ let seen=0;try{seen=+localStorage.getItem('benz_ann')}catch(e){}
+ if(r.ann&&+r.ann_id!==seen){announce('📢 '+r.ann);try{localStorage.setItem('benz_ann',r.ann_id)}catch(e){}}}
+function announce(t){const d=document.createElement('div');d.style.cssText='position:fixed;z-index:15;left:50%;top:52px;transform:translateX(-50%);width:min(420px,90vw);background:#f2b33d;color:#101820;border-radius:12px;padding:12px;font-weight:700;text-align:center';d.textContent=t+'  ✕';d.onclick=()=>d.remove();document.body.append(d)}
+setInterval(beat,20000);
+async function admin(tab='Oyuncular',q='',sort='seen'){const c=$('cover');c.style.placeContent='start center';
+ const el=(tag,text,parent,css)=>{const e=document.createElement(tag);e.textContent=text||'';if(css)e.style.cssText=css;parent&&parent.append(e);return e};
+ const card='border:2px solid #f2b33d;border-radius:10px;padding:10px;width:min(440px,92vw);font-size:14px;box-sizing:border-box';
+ const row=p=>el('div','',p,'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px');
+ const btn=(t,p,f,sure)=>{const b=el('button',t,p,'width:auto;margin:0;padding:8px 12px');b.onclick=()=>{if(sure&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Emin misin? Tekrar bas';return}f()};return b};
+ const field=(ph,p,type,v)=>{const i=el('input','',p,'width:120px;margin:0');i.placeholder=ph;i.type=type||'text';if(v!=null)i.value=v;return i};
+ c.textContent='';el('b','⛽ Yönetim paneli',c,'font-size:20px');
  if(!sb)return el('span','Sunucuya ulaşılamadı.',c);
  const{data:{session}}=await sb.auth.getSession();
- if(!session){const em=el('input','',c),pw=el('input','',c),m=el('span','',c);em.placeholder='E-posta';pw.type='password';pw.placeholder='Şifre';el('button','Giriş yap',c).onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(error)m.textContent='Giriş olmadı: '+error.message;else admin()};return}
- el('button','Çıkış yap',c).onclick=async()=>{await sb.auth.signOut();admin()};
- el('button','Oyuna dön',c).onclick=()=>location.hash='';
- const{data,error}=await sb.rpc('admin_list');if(error)return el('span',error.message+' ('+session.user.email+')',c);
- el('span',data.length+' oyuncu',c);
- const run=async(q,target,newdata)=>{if(!q)return;const{error}=await sb.rpc('admin_set',{target,newdata});if(error)alert(error.message);admin()};
- for(const u of data){const box=el('div','',c);box.style.cssText='border:2px solid #f2b33d;border-radius:10px;padding:10px;width:min(420px,92vw);font-size:14px';
-  el('b',u.username||'(adsız)',box);el('div',u.email,box);const d=u.data;if(!d){el('div','Henüz kayıt yok',box);continue}
-  const inputs=[['Kasa ₺',d.cash],...['Benzin L','Motorin L','LPG L','Kurşunsuz L'].map((n,i)=>[n,d.tank?.[i]??0])].map(([n,v])=>{const l=el('label',n+' ',box);l.style.display='block';const x=el('input','',l);x.type='number';x.value=Math.round(v);x.style.width='110px';return x});
-  el('div','Müşteri: '+(d.cnt||0),box);
-  el('button','Kaydet',box).onclick=()=>{const[cash,...tank]=inputs.map(x=>+x.value||0);run(true,u.user_id,{...d,cash,tank:tank.map(t=>Math.max(0,Math.min(CAPT,t)))})};
-  const del=el('button','Kaydı sıfırla',box);del.onclick=()=>{if(del.dataset.ok)run(true,u.user_id,null);else{del.dataset.ok=1;del.textContent='Emin misin? Tekrar bas'}}}}
+ if(!session){const em=field('E-posta',c),pw=field('Şifre',c,'password'),m=el('span','',c);btn('Giriş yap',c,async()=>{const{error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(error)m.textContent='Giriş olmadı: '+error.message;else admin()});return}
+ const head=row(c);btn('Yenile',head,()=>admin(tab,q,sort));btn('Oyuna dön',head,()=>location.hash='');btn('Çıkış yap',head,async()=>{await sb.auth.signOut({scope:'local'});admin()}).style.background='#e53935';
+ const{data:o,error}=await sb.rpc('admin_overview');if(error)return el('span',error.message+' ('+session.user.email+')',c);
+ const P=o.players,cash=u=>(u.data?.cash??0),when=t=>t?new Date(t).toLocaleString('tr-TR'):'—';
+ const run=async(act,target,val)=>{const{error}=await sb.rpc('admin_action',{act,target,val});if(error)alert(error.message);admin(tab,q,sort)};
+ el('div',`Toplam ${P.length} · Çevrimiçi ${P.filter(u=>u.online).length} · Engelli ${P.filter(u=>u.banned).length}`,c,card+';text-align:center;font-weight:700');
+ const tabs=row(c);for(const t of['Oyuncular','Genel','Sıralama','Geçmiş'])btn(t,tabs,()=>admin(t,q,sort)).className=t===tab?'on':'';
+ if(tab==='Oyuncular'){const bar=row(c),find=field('Ad veya e-posta ara',bar,'search',q),sel=el('select','',bar),list=el('div','',c,'display:grid;gap:10px');
+  for(const[v,n]of[['seen','Son görülen'],['cash','En çok para'],['name','Ada göre']]){const op=el('option',n,sel);op.value=v}sel.value=sort;
+  const draw=()=>{q=find.value;sort=sel.value;list.textContent='';const k=q.toLowerCase();
+   const L=P.filter(u=>((u.name||'')+' '+u.email).toLowerCase().includes(k)).sort((a,b)=>sort==='cash'?cash(b)-cash(a):sort==='name'?(a.name||'').localeCompare(b.name||''):new Date(b.seen||0)-new Date(a.seen||0));
+   for(const u of L){const box=el('details','',list,card);el('summary',`${u.online?'🟢':'⚪'} ${u.name||'(adsız)'}${u.admin?' 👑':''}${u.banned?' ⛔':''} · ${Math.round(cash(u))} ₺`,box,'font-weight:700');
+    el('div',u.email,box);el('div','Son giriş: '+when(u.login),box);el('div','Son görülme: '+when(u.seen),box);
+    el('div',`Müşteri: ${u.data?.cnt||0}${+u.pending?' · Bekleyen para: '+u.pending+' ₺':''}`,box);
+    const m=row(box),amt=field('Tutar ₺',m,'number'),money=s=>{const v=Math.abs(+amt.value);if(v)run('money',u.id,s*v)};btn('+ Ekle',m,()=>money(1));btn('− Çıkar',m,()=>money(-1));
+    if(u.data?.tank){const t=row(box),ins=['Benzin','Motorin','LPG','Kurşunsuz'].map((n,i)=>{const l=el('label',n+' L ',t),x=field('',l,'number',Math.round(u.data.tank[i]));x.style.width='70px';return x});btn('Depoyu kaydet',t,()=>run('tank',u.id,ins.map(x=>Math.max(0,Math.min(CAPT,+x.value||0)))))}
+    const a=row(box);if(u.data)btn('Kaydı sıfırla',a,()=>run('reset',u.id),true);
+    if(!u.admin){btn(u.banned?'Engeli kaldır':'Engelle',a,()=>run(u.banned?'unban':'ban',u.id),!u.banned);btn('Hesabı sil',a,()=>run('delete',u.id),true).style.background='#e53935'}}
+   if(!L.length)el('div','Oyuncu bulunamadı.',list)};
+  find.oninput=sel.onchange=draw;draw()}
+ if(tab==='Genel'){const s=o.settings,sec=t=>{const b=el('div','',c,card);el('b',t,b);return b};
+  let b=sec('📢 Duyuru');const msg=field('Mesaj',row(b),'text',s.ann);msg.style.width='100%';const r=row(b);btn('Gönder',r,()=>run('announce',null,msg.value.trim()));btn('Duyuruyu kaldır',r,()=>run('announce',null,''));
+  b=sec('⛽ Alış fiyatları (₺/L)');const t=row(b),ins=['Benzin','Motorin','LPG','Kurşunsuz'].map((n,i)=>{const x=field('',el('label',n+' ',t),'number',s.buy[i]);x.style.width='70px';return x});btn('Kaydet',row(b),()=>run('buy',null,ins.map(x=>+x.value)));
+  b=sec('🎁 Herkese para hediyesi');const g=row(b),amt=field('Tutar ₺',g,'number');btn('Gönder',g,()=>{if(+amt.value>0)run('gift',null,+amt.value)},true);
+  b=sec('🔧 Bakım modu: '+(s.maint?'AÇIK':'kapalı'));btn(s.maint?'Oyunu aç':'Oyunu kapat',row(b),()=>run('maint',null,!s.maint),!s.maint)}
+ if(tab==='Sıralama'){const b=el('div','',c,card);el('b','💰 En zenginler',b);[...P].filter(u=>u.data).sort((a,z)=>cash(z)-cash(a)).slice(0,20).forEach((u,i)=>el('div',`${['🥇','🥈','🥉'][i]||i+1+'.'} ${u.name||u.email} — ${Math.round(cash(u))} ₺`,b,'padding:4px 0'))}
+ if(tab==='Geçmiş'){const b=el('div','',c,card);el('b','Son 50 işlem',b);o.log.forEach(l=>el('div',`${when(l.at)} · ${l.action}${l.target?' → '+l.target:''} (${l.admin})`,b,'padding:4px 0;border-bottom:1px solid #fff2'));if(!o.log.length)el('div','Henüz işlem yok.',b)}}
 (async()=>{try{
  if(location.hash==='#yonetim')return await admin();
  addMap(await load('dm'));ground.visible=false;const world=await load('ds');sc.add(world);removeWC(world);setupWorld();splitNozzles(world);emptyShelves(world);
