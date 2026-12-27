@@ -382,12 +382,10 @@ body:not(.girdi) #rot{display:none!important}
 <div class="p" id="pump"><button id="trig">Basılı tut: doldur</button></div>
 <div class="p" id="pc"><b>İstasyon bilgisayarı</b><div id="pcinfo"></div><div id="fuels"></div><button id="up">Hızlı pompa</button><button id="pcx">Kapat</button></div>
 <div id="joy"><i></i></div><div id="cover">İstasyon yükleniyor…</div>
-<div id="rot"><style>#rot{position:fixed;inset:0;z-index:10;place-content:center;justify-items:center;gap:16px;text-align:center;padding:28px;background:radial-gradient(circle at 50% 30%,#2b5160,#101820 70%)}#rot i{width:58px;height:104px;border:5px solid #f2b33d;border-radius:14px;animation:don 2.4s ease-in-out infinite;margin:20px}@keyframes don{0%,20%{transform:rotate(0)}60%,90%{transform:rotate(-90deg)}100%{transform:rotate(0)}}#rot b{font-size:24px;color:#f2b33d}#rot button{font-size:17px;padding:14px 26px;border-radius:12px}</style>
-<i></i><b>Telefonu yan çevir</b><span>Ekrana bir kez dokun, tam ekran yan moda geçsin.</span></div>
 <script>{const el=document.documentElement,go=el.requestFullscreen||el.webkitRequestFullscreen;
 addEventListener('pointerup',async e=>{if(!go||location.hash==='#yonetim'||document.fullscreenElement||document.webkitFullscreenElement||e.target.closest('input,label,select'))return;
  try{await go.call(el,{navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}},true)}
-if(location.hash==='#yonetim')document.getElementById('rot').remove();addEventListener('hashchange',()=>location.reload())</script>
+addEventListener('hashchange',()=>location.reload())</script>
 <script>
 window.hata=m=>{const c=document.getElementById('cover');if(c&&c.textContent.includes('yükleniyor'))c.textContent='Oyun açılamadı: '+m};
 addEventListener('error',e=>hata(e.message||'dosya yüklenemedi'));
@@ -641,6 +639,7 @@ function payStep(b,dt){const line=bays.filter(q=>q.state==='pay'&&q.ph<2).sort((
  let step=1.3*dt;while(step>0&&b._path.length){const[x,z]=b._path[0],d=Math.hypot(x-b.px,z-b.pz);if(d>.01)b.yaw=Math.atan2(x-b.px,z-b.pz);const m=Math.min(step,d);
   if(d>0){b.px+=(x-b.px)/d*m;b.pz+=(z-b.pz)/d*m}b.dist+=m;b.mv=1;step-=m;if(d-m<.01)b._path.shift()}}
 // yürüyen müşterinin üstüne araç sürülmez
+const carAhead=(b,dir)=>b.car&&bays.some(q=>q!==b&&q.car&&(q.state==='out'&&q.back?-1:1)===dir&&Math.abs(q.car.g.position.x-b.car.g.position.x)<1.8&&dir*(q.z-b.z)>0&&dir*(q.z-b.z)<5.2);
 const walkerAhead=(b,dir)=>bays.some(w=>w.state==='pay'&&b.car&&Math.abs(w.px-b.car.g.position.x)<1.5&&dir*(w.pz-b.z)>1.5&&dir*(w.pz-b.z)<4.2);
 function folkFrame(dt){const used=new Set();
  for(const b of bays){if(b.state!=='pay'||!folk[b.g]||b.px===undefined)continue;const f=folk[b.g],o=f.g;
@@ -712,6 +711,7 @@ function setCar(b,i){if(b.car)sc.remove(b.car.g);b.shown=i;b.car=i<0?null:cars[i
  b.car.hit.userData={b:b.i};}
 function spin(car,mv){car.wheels.forEach(w=>w.rotateX(-mv/.35*(w.userData.s||1)))}
 function spawn(b){const o=other(b),front=b.zs>0;
+ if(bays.some(q=>q!==b&&q.car&&q.z<-39))return false;
  if(front?o.state!=='empty':o.state==='empty'||o.state==='in'||o.state==='out')return false;
  const free=cars.map((c,i)=>i).filter(i=>!bays.some(q=>q.ci===i));if(!free.length)return false;
  b.g=pickGuest();Object.assign(b,{ci:free[Math.random()*free.length|0],order:{l:10+5*(Math.random()*7|0),f:Math.random()*4|0},L:0,pat:1,open:0,out:null,pump:null,back:0,z:-48,state:'in',pass:0});if(Math.random()>demand(b.order.f)){b.pass=1;b.state='out';say(fn[b.order.f]+' pahalı: araç durmadan geçti.')}
@@ -760,8 +760,8 @@ function update(dt){
  for(const b of bays){
   if(b.state==='empty'){b.wait-=dt;if(b.wait<=0&&!spawn(b))b.wait=2;continue}
   const dz=b.car.door.position.z,stop=b.zs*2.98-dz+(b.s<0?AHEAD:0);
-  if(b.state==='in'){const d=stop-b.z,mv=walkerAhead(b,1)?0:Math.min(d,Math.min(9,d*1.4+.4)*dt);b.z+=mv;spin(b.car,mv);if(d-mv<.02){b.state='open';say('Araç geldi. Yakıt kapağına dokun.')}}
-  else if(b.state==='out'){const dir=b.back?-1:1;if(walkerAhead(b,dir))continue;const v=(b.pass?9:Math.min(9,Math.abs(b.z-stop)*.8+1))*dt;b.z+=v*dir;spin(b.car,b.back?-v:v);
+  if(b.state==='in'){const d=stop-b.z,mv=walkerAhead(b,1)||carAhead(b,1)?0:Math.min(d,Math.min(9,d*1.4+.4)*dt);b.z+=mv;spin(b.car,mv);if(d-mv<.02){b.state='open';say('Araç geldi. Yakıt kapağına dokun.')}}
+  else if(b.state==='out'){const dir=b.back?-1:1;if(walkerAhead(b,dir)||carAhead(b,dir))continue;const v=(b.pass?9:Math.min(9,Math.abs(b.z-stop)*.8+1))*dt;b.z+=v*dir;spin(b.car,b.back?-v:v);
    if(Math.abs(b.z)>48){b.state='empty';b.ci=-1;b.wait=3+Math.random()*15;setCar(b,-1)}}
   else if(b.state==='pay')payStep(b,dt);
   else{b.pat=Math.max(0,b.pat-dt/240);if(!b.pat){b.out=b.pump=null;b.open=0;b.state='out';b.back=b.zs<0&&other(b).state!=='empty'?1:0;say('Müşterinin sabrı bitti, araç gitti.')}}
@@ -781,7 +781,9 @@ function buildCars(root){root.updateMatrixWorld(true);const all=[];root.traverse
   const l=key==='coupe'?V(1,0,0):V(0,-1,0),f=l.transformDirection(b.matrixWorld);
   const p=new THREE.Group();p.position.set(bc[i].x,0,bc[i].z);p.updateMatrixWorld();[b,...own[i]].forEach(o=>p.attach(o));
   p.position.set(0,0,0);p.rotation.y=-Math.atan2(f.x,f.z);const g=new THREE.Group();g.add(p);g.updateMatrixWorld(true);
-  const wc=own[i].map(centre),rz=Math.min(...wc.map(c=>c.z)),wy=wc[0]?wc[0].y:.35;
+  let wc=own[i].map(centre);{const mx=wc.reduce((a,c)=>a+c.x,0)/wc.length,mz=wc.reduce((a,c)=>a+c.z,0)/wc.length;let xx=0,zz=0,xz=0;for(const c of wc){xx+=(c.x-mx)**2;zz+=(c.z-mz)**2;xz+=(c.x-mx)*(c.z-mz)}
+   if(wc.length>2){p.rotation.y-=.5*Math.atan2(2*xz,zz-xx);g.updateMatrixWorld(true);wc=own[i].map(centre)}}
+  const rz=Math.min(...wc.map(c=>c.z)),wy=wc[0]?wc[0].y:.35;
   const ray=new THREE.Raycaster();let h;
   for(const dy of[.5,.4,.3,.2]){ray.set(V(-6,wy+dy,rz+.14),V(1,0,0));h=ray.intersectObject(b,true)[0];if(h)break}
   if(!h)return;
@@ -1073,20 +1075,23 @@ normal=normalize(abs(det)*normal-sign(det)*(dFdx(bh)*r1+dFdy(bh)*r2));`)};
  sc.traverse(o=>{if(o.isMesh&&/^(asphalt|concrete)$/.test(o.material.name))o.material=surface(o.material,o.material.name==='asphalt')});
  // araçlar: vernikli boya, far parlaması, alt gölge
  const dot=(inner)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,inner);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)};
- const shade=new THREE.MeshBasicMaterial({map:dot('rgba(0,0,0,.75)'),transparent:true,depthWrite:false}),glow=c=>new THREE.SpriteMaterial({map:dot(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}),head=glow('rgba(255,225,170,.95)'),tail=glow('rgba(255,40,20,.95)'),paint=new Map();
+ const shade=new THREE.MeshBasicMaterial({map:dot('rgba(0,0,0,.75)'),transparent:true,depthWrite:false}),lamp=new THREE.PlaneGeometry(.3,.2),glow=c=>new THREE.MeshBasicMaterial({map:dot(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}),head=glow('rgba(255,225,170,.95)'),tail=glow('rgba(255,40,20,.95)'),paint=new Map();
  for(const c of cars){const b=new THREE.Box3().setFromObject(c.g),z=b.getSize(V()),o=b.getCenter(V()).sub(c.g.position);
   c.g.children[0].traverse(q=>{if(!q.isMesh||c.wheels.some(w=>w===q||w.getObjectById(q.id))||Array.isArray(q.material))return;let m=paint.get(q.material);
    if(!m){m=new THREE.MeshPhysicalMaterial();THREE.MeshStandardMaterial.prototype.copy.call(m,q.material);m.defines={STANDARD:'',PHYSICAL:''};m.roughness=.35;m.metalness=.35;m.clearcoat=1;m.clearcoatRoughness=.06;paint.set(q.material,m)}q.material=m});
   const u=new THREE.Mesh(new THREE.PlaneGeometry(z.x*1.35,z.z*1.2),shade);u.rotation.x=-Math.PI/2;u.position.set(o.x,.025,o.z);c.g.add(u);
-  for(const k of[-1,1])for(const[m,end]of[[head,1],[tail,-1]]){const p=new THREE.Sprite(m);p.scale.setScalar(.55);p.position.set(o.x+k*z.x*.32,z.y*.42,o.z+end*(z.z/2+.02));c.g.add(p)}}
+  c.g.updateMatrixWorld(true);const rc=new THREE.Raycaster(),body=c.g.children[0],base=c.g.position;
+  for(const k of[-1,1])for(const[m,end]of[[head,1],[tail,-1]]){const x=o.x+k*z.x*.3;let h;
+   for(const y of[.45,.38,.52]){rc.set(V(x,z.y*y,o.z+end*6).add(base),V(0,0,-end));h=rc.intersectObject(body,true)[0];if(h)break}
+   if(!h)continue;const p=new THREE.Mesh(lamp,m);p.position.copy(h.point).sub(base);p.position.z+=end*.02;if(end<0)p.rotation.y=Math.PI;c.g.add(p)}}
  // gölge alan nesneler (sonradan eklenen koli ve insanlar dahil)
  const shadows=()=>sc.traverse(o=>{if(!o.isMesh||o.material.isMeshBasicMaterial||o.material.isShaderMaterial||o.material.transparent||o.material.name==='Material.011')return;o.receiveShadow=true;o.castShadow=o!==ground&&!/^(asphalt|concrete|floor)$/.test(o.material.name)});
  if(!low){shadows();setInterval(shadows,3000)}
  const b=document.createElement('button');b.textContent='Grafik: '+(low?'Düşük':'Yüksek');b.style.cssText='position:fixed;z-index:5;top:44px;left:8px;width:auto;margin:0;padding:7px 10px';
  b.onclick=()=>{save();try{localStorage.setItem('benz_gfx',low?'1':'0')}catch(e){}room?rejoin():location.reload()};document.body.append(b)}
 // yolda sürekli trafik (yalnızca görüntü) ve deniz dalgası
-function city(){const L=[],list=cars.length?[0,3,6,1,8,4,9,2,7,5]:[];
- list.forEach((n,i)=>{const c=cars[n%cars.length].g.clone(),dir=i<7?-1:1,x=dir<0?RX+1.9:LANE;c.position.set(x,0,-90+(dir<0?i*26:(i-7)*60+10));c.rotation.set(0,dir<0?Math.PI:0,0);sc.add(c);L.push({c,dir,x,v:7+Math.random()*4})});
+function city(){const L=[],list=cars.length?[0,3,6,1,8,4]:[];
+ list.forEach((n,i)=>{const c=cars[n%cars.length].g.clone(),dir=-1,x=RX+1.9;c.position.set(x,0,-90+i*30);c.rotation.set(0,Math.PI,0);sc.add(c);L.push({c,dir,x,v:8.5})});
  let last=performance.now();const move=now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   for(const t of L){const p=t.c.position;p.z+=t.dir*t.v*dt;if(p.z*t.dir>90)p.z=-90*t.dir;t.c.visible=!bays.some(b=>b.car&&Math.abs(b.car.g.position.x-p.x)<2.2&&Math.abs(b.car.g.position.z-p.z)<9)}
   requestAnimationFrame(move)};requestAnimationFrame(move);
