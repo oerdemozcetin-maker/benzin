@@ -629,10 +629,15 @@ function findPath(sx,sz,tx,tz){const g=new Uint8Array(NX*NZ),R_=.28;
 const queueSpot=k=>[-9.2+.7*(k%4),-5.0+.75*(k/4|0)];
 let ticket=0;
 function startPay(b){Object.assign(b,{state:'pay',ph:0,px:b.car.g.position.x+1.45,pz:b.z,yaw:0,dist:0,mv:0,t:Date.now()+(ticket++),given:0});b._path=null;b._rp=0}
+// müşteri raftan 1-3 ürün alır; satış fiyatı alışın 1,5 katı
+function shopping(b){if(Math.random()>.7)return'';const got={};let extra=0;
+ for(let n=1+(Math.random()*3|0);n>0;n--){const list=Object.keys(BR).filter(q=>S.bread[q]>0);if(!list.length)break;
+  const q=list[Math.random()*list.length|0];S.bread[q]--;got[q]=(got[q]||0)+1;extra+=Math.ceil(BR[q][1]*1.5)}
+ b.due+=extra;return Object.entries(got).map(([q,n])=>n+' '+BR[q][0]).join(', ')+(extra?` (+${extra} ₺)`:'')}
 function change(due){const c=[50,100,200].map(n=>Math.ceil(due/n)*n).filter(x=>x>due);return c.length?c[Math.random()*c.length|0]:due}
 function payStep(b,dt){const line=bays.filter(q=>q.state==='pay'&&q.ph<2).sort((a,c)=>a.t-c.t),k=line.indexOf(b);
  const goal=b.ph<2?queueSpot(Math.max(0,k)):[b.car.g.position.x+1.45,b.z],left=Math.hypot(goal[0]-b.px,goal[1]-b.pz);b.mv=0;
- if(left<.15){if(b.ph===0&&k===0){b.ph=1;b.given=change(b.due);say('Müşteri kasada bekliyor. Kasanın arkasına geç.')}
+ if(left<.15){if(b.ph===0&&k===0){b.ph=1;const al=shopping(b);b.given=change(b.due);say((al?'Müşteri '+al+' aldı. ':'Müşteri kasada bekliyor. ')+'Kasanın arkasına geç.')}
    else if(b.ph===2){b.state='out';b.back=b.zs<0&&other(b).state!=='empty'?1:0;return}
    b.yaw=Math.PI;return}
  b._rp-=dt;if(b._rp<=0||!b._path||!b._path.length){b._path=findPath(b.px,b.pz,goal[0],goal[1]);b._rp=.5}
@@ -659,16 +664,43 @@ function makeUI(){const d=document.createElement('div');d.innerHTML=`<style>
 #payp .row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:7px}#payp .ub{padding:9px 12px}</style>
 <button class="ub" id="use">Etkileşim</button><button class="ub" id="take">Ödeme al</button>
 <div id="mbar"><button class="ub" id="mnear">Yakın</button><button class="ub" id="mfar">Uzak</button><button class="ub" id="mrot">Döndür</button><button class="ub" id="mput">Yerleştir</button><button class="ub" id="mno">Vazgeç</button></div>
-<div id="payp"><div id="pinfo"></div><div id="pbig" style="font-size:22px;color:#f2b33d"></div><div id="psum"></div><div class="row" id="pmoney"></div>
-<div class="row"><button class="ub" id="pundo">Geri al</button><button class="ub" id="pok">Para üstünü ver</button><button class="ub" id="pclose">Kapat</button></div></div>`;
+<div id="payp"><div class="scr"><div id="pinfo"></div><div id="pbig"></div><div id="psum"></div></div>
+<button id="phandle">▬ Para çekmecesi ▬</button><div id="pdrawer"><div id="pmoney"></div></div>
+<div class="row"><button class="ub" id="pundo">↶ Geri al</button><button class="ub" id="pok">✔ Para üstünü ver</button><button class="ub" id="pclose">✕</button></div></div>
+<style>
+#pc button,#payp button{touch-action:pan-y}
+#pc,#payp{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#payp{background:linear-gradient(#39424e,#1b2129);border:2px solid #8a96a8;box-shadow:0 12px 40px #000a;padding:8px}
+#payp .scr{background:#07221a;color:#7dffb0;border:3px solid #0d0f12;border-radius:10px;padding:6px;font-family:monospace}
+#pbig{font-size:21px;color:#ffd35a}
+#payp #phandle{width:100%;margin:6px 0 0;background:#566273;color:#fff;border-radius:8px 8px 0 0}
+#pdrawer{max-height:0;overflow:hidden;background:#0c0f13;border-radius:0 0 10px 10px;transition:max-height .35s}
+#payp.open #pdrawer{max-height:170px}
+#pmoney{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:7px}
+#payp #pmoney button{margin:0;height:48px;border-radius:5px;font:900 17px system-ui;color:#10202a;background:linear-gradient(135deg,var(--c),#fff 55%,var(--c));border:2px solid var(--c);box-shadow:inset 0 0 0 3px #fff9,0 3px 0 #0008}
+#payp #pmoney button.coin{width:48px;justify-self:center;border-radius:50%}
+#payp #pmoney button:active{transform:translateY(3px)}
+#payp #pok{background:#35c759}#payp #pclose{background:#e5534b;color:#fff}
+#pc{width:min(640px,94vw);box-sizing:border-box;background:linear-gradient(#1d2a44,#101827);color:#eef3ff;border:2px solid #4a90d9;border-radius:18px;padding:12px;box-shadow:0 12px 40px #000a}
+#pc>b{display:block;font-size:18px;color:#ffd35a;margin-bottom:6px}
+#fuels{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+#pc #fuels>div{margin:0!important;border:0!important;border-left:5px solid #2e9e44!important;background:#ffffff12;border-radius:10px;padding:8px;line-height:1.5}
+#pc #fuels>div:nth-child(2){border-left-color:#3d8be0!important}#pc #fuels>div:nth-child(3){border-left-color:#d9b312!important}#pc #fuels>div:nth-child(4){border-left-color:#1fc28a!important}
+#pc #fuels button{margin:4px 0 0;border-radius:8px;min-height:38px}
+#bk{margin-top:10px}#pc #bk>div{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+#pc #bk button{border-radius:10px;min-height:42px;margin:0}#pc #ball{background:#35c759;margin-bottom:6px}
+#pc #up{width:100%;border-radius:10px;min-height:40px}
+#pc #pcx{width:100%;position:sticky;bottom:0;border-radius:10px;min-height:42px;background:#e5534b;color:#fff}
+</style>`;
  document.body.append(d);
- for(const n of[1,5,10,20,50,100,200]){const x=document.createElement('button');x.className='ub';x.style.background=n<5?'#cfd3d6':'#9fd6a4';x.textContent=n+' ₺';x.onclick=()=>{picked.push(n);payDraw()};$('pmoney').append(x)}
+ for(const n of[1,5,10,20,50,100,200]){const x=document.createElement('button');if(n<5)x.className='coin';x.style.setProperty('--c',{1:'#b9c0c8',5:'#c59a6d',10:'#e58a8a',20:'#7fc98f',50:'#f0a654',100:'#6fa8e8',200:'#c58ad9'}[n]);x.textContent=n+' ₺';x.onclick=()=>{picked.push(n);payDraw()};$('pmoney').append(x)}
  $('use').onclick=()=>{if(!near)return;moving={id:near,r:fpos(near).r};say(FUR[near].n+': yürü, döndür, yerleştir.')};
  $('mfar').onclick=()=>{if(moving)moving.far=Math.min(3,(moving.far||0)+.5)};$('mnear').onclick=()=>{if(moving)moving.far=Math.max(0,(moving.far||0)-.5)};
  $('mrot').onclick=()=>{if(moving)moving.r=(moving.r+1)%4};
  $('mput').onclick=()=>{if(!moving)return;const p=spot();if(!canPut(p))return say('Buraya koyamazsın!');act('furn',{id:moving.id,...p});moving=null};
  $('mno').onclick=()=>moving=null;
- $('take').onclick=()=>{picked=[];$('payp').style.display='block';payDraw()};
+ $('take').onclick=()=>{picked=[];const p=$('payp');p.classList.remove('open');p.style.display='block';payDraw();setTimeout(()=>p.classList.add('open'),60)};
+  $('phandle').onclick=()=>$('payp').classList.toggle('open');
  $('pundo').onclick=()=>{picked.pop();payDraw()};$('pclose').onclick=()=>$('payp').style.display='none';
  $('pok').onclick=()=>{const b=waiting();if(!b)return;const sum=picked.reduce((a,c)=>a+c,0),need=b.given-b.due;if(sum!==need){$('psum').textContent=sum<need?`${need-sum} ₺ eksik verdin`:`${sum-need} ₺ fazla verdin`;return}
   act('pay',{b:b.i,sum});$('payp').style.display='none'};
