@@ -831,6 +831,7 @@ function buildCars(root){root.updateMatrixWorld(true);const all=[];root.traverse
   cars.push({g,door,hinge,n,hit:ball(.3,door),wheels:own[i],name:(tone?tone+' ':'')+(names[key]||key)})})}
 
 let msg='',third=false;
+let seat=-1,myCar=null,car=null,cyaw=null,cspd=0;
 let myId='host',host=null,conns=[],peer=null,online=false,myName='Oyuncu',code='';
 const me={x:3,z:-3,yaw:Math.PI/2,w:0},players={},avatars={};
 const say=t=>msg=t,note=t=>{$('msg').textContent=t};
@@ -867,7 +868,7 @@ function lost(id){delete players[id];if(avatars[id]){if(avatars[id].g)sc.remove(
 function makeRoom(id){return new Promise((ok,no)=>{peer=new Peer(id);
  peer.on('open',()=>ok());peer.on('error',no);
  peer.on('connection',c=>{c.on('open',()=>{if(conns.length>=3){c.send({t:'full'});return setTimeout(()=>c.close(),300)}conns.push(c)});
-  c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.t==='p')players[c.peer]={x:num(d.x),z:num(d.z),yaw:+d.yaw||0,w:d.w?1:0,n:okName(d.n)};
+  c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.t==='p')players[c.peer]={x:num(d.x),z:num(d.z),yaw:+d.yaw||0,w:d.w?1:0,n:okName(d.n),s:[0,1,2,3].includes(d.s)?d.s:-1,c:Array.isArray(d.c)?[num(d.c[0]),num(d.c[1]),+d.c[2]||0]:null};
    if(d.t==='a'){const p=players[c.peer],b=d.v&&bays[d.v.b];if(p&&((d.a!=='door'&&d.a!=='noz')||(b&&Math.hypot(p.x-b.x,p.z-b.zs*2.98)<8)))run(d.a,d.v,c.peer)}});
   c.on('close',()=>{conns=conns.filter(q=>q!==c);lost(c.peer)})})})}
 function joinRoom(to){return new Promise((ok,no)=>{peer=new Peer();peer.on('error',no);
@@ -876,7 +877,7 @@ function joinRoom(to){return new Promise((ok,no)=>{peer=new Peer();peer.on('erro
    d.bays.forEach((n,i)=>{const b=bays[i],oz=b.z;Object.assign(b,n);if(b.ci!==b.shown)setCar(b,b.ci);else if(b.car){const mv=b.z-oz;spin(b.car,mv)}if(b.car)place(b)});msg=d.msg;S=d.S;
    for(const i in players)if(!d.P[i])lost(i);for(const i in d.P)if(i!==myId)players[i]=d.P[i];ok()});
   host.on('close',()=>{if(ready)rejoin()})})})}
-setInterval(()=>{if(!online)return;const p={t:'p',x:me.x,z:me.z,yaw:me.yaw,w:me.w,n:myName};
+setInterval(()=>{if(!online)return;const p={t:'p',x:me.x,z:me.z,yaw:me.yaw,w:me.w,n:myName,s:seat,c:boss&&myCar?[myCar.x,myCar.z,myCar.yaw]:null};
  if(host){host.open&&host.send(p)}else{const s={t:'s',bays:bays.map(({pass,state,ci,order,L,fuel,pat,z,open,out,pump,back,g,due,tip,ph,px,pz,yaw,dist,mv,t,given})=>({pass,state,ci,order,L,fuel,pat,z,open,out,pump,back,g,due,tip,ph,px,pz,yaw,dist,mv,t,given})),msg,S,P:{...players,host:p}};conns.forEach(c=>c.send(s))}},80);
 const rejoin=()=>{ready=false;try{sessionStorage.setItem('benz_room',room)}catch(e){}location.reload()};
 async function keepRoom(){if(!ready||host)return;const{data}=await sb.rpc('room_save',{rcode:room,peer:pid,st:S});if(data===false)rejoin()}
@@ -921,10 +922,55 @@ function nozzle(b,dir){const out=b.out;
  if(!host&&out.who!=='c'&&Math.hypot(g.position.x-slotX(b,.45),g.position.z-slotz(b,out.f))>7){b.out=null;if(b.L>0)b.state='close';say('Hortum yetişmedi, tabanca pompaya döndü.');return}
  g.updateMatrixWorld(true);drawHose(b)}
 const clock=new THREE.Clock();let self,tick=0;
+// admin arabası: koltuk 0 sürücü (sadece admin), 1 ön yolcu, 2-3 arka
+const SEATS=[[.4,.15],[-.4,.15],[.4,-.75],[-.4,-.75]];
+function makeCar(){const src=cars.find(c=>/kırmızı/i.test(c.name))||cars[0],g=new THREE.Group(),body=src.g.clone(),inn=new THREE.Group();
+ body.position.set(0,0,0);body.rotation.set(0,0,0);const red=0xc62828,dk=0x222428,B=(w,h,d,c,x,y,z)=>mk(new THREE.BoxGeometry(w,h,d),c,inn,x,y,z);
+ B(1.8,.06,2.7,dk,0,.35,-.2);B(1.7,.1,1.1,red,0,.85,1.6);B(1.8,.22,.35,dk,0,.9,.9);B(1.6,.06,1.9,red,0,1.75,-.35);
+ for(const x of[-.88,.88]){B(.08,.5,2.7,red,x,.65,-.2);B(.06,.85,.06,dk,x,1.32,.65);B(.06,.85,.06,dk,x,1.32,-.45);B(.06,.85,.06,dk,x,1.32,-1.3)}
+ B(1.8,.55,.08,red,0,.68,-1.55);
+ mk(new THREE.TorusGeometry(.17,.025,8,24),0x111111,inn,.4,1.02,.68);
+ for(const[x,z]of SEATS){B(.55,.12,.5,0x444850,x,.6,z-.05);B(.55,.6,.12,0x444850,x,.9,z-.32)}
+ g.add(body,inn);sc.add(g);return{g,body,inn}}
+function carPos(c,i){const[x,z]=SEATS[i],s=Math.sin(c.yaw),k=Math.cos(c.yaw);return{x:c.x+k*x+s*z,z:c.z-s*x+k*z}}
+const carHit=(x,z,a)=>[[-.9,2],[.9,2],[-.9,-2],[.9,-2],[0,2],[0,-2]].some(([l,f])=>blocked(x+Math.cos(a)*l+Math.sin(a)*f,z-Math.sin(a)*l+Math.cos(a)*f));
+const carNow=()=>{if(boss&&myCar)return myCar;const p=Object.values(players).find(p=>p.c);return p?{x:p.c[0],z:p.c[1],yaw:p.c[2]}:null};
+function getOut(){const c=carNow();seat=-1;cyaw=null;cspd=0;
+ if(c)for(const[l,f]of[[1.7,0],[-1.7,0],[0,-3],[0,3]]){const x=c.x+Math.cos(c.yaw)*l+Math.sin(c.yaw)*f,z=c.z-Math.sin(c.yaw)*l+Math.cos(c.yaw)*f;if(!blocked(x,z)){me.x=x;me.z=z;return}}
+ if(!c||!boss){me.x=3;me.z=-3}}
+function ride(){if(seat>=0)return getOut();const c=carNow();if(!c||Math.hypot(me.x-c.x,me.z-c.z)>4)return;
+ if(boss){seat=0;return}const used=Object.values(players).map(p=>p.s);const i=[1,2,3].find(i=>!used.includes(i));if(i)seat=i;else say('Araba dolu.')}
+function callCar(){if(!boss||seat>=0)return;const a=me.yaw;for(const d of[3.5,5,7]){const x=me.x+Math.sin(a)*d,z=me.z+Math.cos(a)*d;if(!carHit(x,z,a)){myCar={x,z,yaw:a};return}}say('Araba için açık bir yere geç.')}
+const cbtn=(t,right,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText=`position:fixed;z-index:9;top:96px;right:${right}px;width:auto;padding:10px 14px;border:0;border-radius:12px;background:#c62828;color:#fff;font-weight:700;display:none`;b.onclick=f;document.body.append(b);return b};
+let rideB,callB;
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&e.target.tagName!=='INPUT')ride()});
+function carFrame(dt,fw,st){
+ if(!rideB){rideB=cbtn('',8,ride);callB=cbtn('🚗 Arabayı çağır',110,callCar)}
+ if(seat===0){cspd+=((fw>0?9:fw<0?4:0)*Math.max(-1,Math.min(1,fw))-cspd)*Math.min(1,dt*2);
+  const a=myCar.yaw-Math.max(-1,Math.min(1,st))*1.6*dt*Math.max(-1,Math.min(1,cspd/4)),x=myCar.x+Math.sin(a)*cspd*dt,z=myCar.z+Math.cos(a)*cspd*dt;
+  if(carHit(x,z,a))cspd=0;else Object.assign(myCar,{x,z,yaw:a})}
+ const c=carNow();
+ if(seat>0){if(!c)getOut();else if(Object.entries(players).some(([i,p])=>p.s===seat&&i<myId))getOut()}
+ callB.style.display=boss&&seat<0?'block':'none';
+ rideB.style.display=c&&(seat>=0||Math.hypot(me.x-c.x,me.z-c.z)<4)?'block':'none';rideB.textContent=seat>=0?'İn':'Bin';
+ if(!c){if(car)car.g.visible=false;return}
+ car||=makeCar();car.g.visible=true;const g=car.g,k=boss?1:Math.min(1,dt*12),far=Math.hypot(c.x-g.position.x,c.z-g.position.z)>8;
+ g.position.x+=(c.x-g.position.x)*(far?1:k);g.position.z+=(c.z-g.position.z)*(far?1:k);g.position.y=floor(g.position.x,g.position.z);
+ g.rotation.y+=Math.atan2(Math.sin(c.yaw-g.rotation.y),Math.cos(c.yaw-g.rotation.y))*(far?1:k);
+ const inside=seat>=0&&!third;car.body.visible=!inside;car.inn.visible=inside;
+ const v={x:g.position.x,z:g.position.z,yaw:g.rotation.y};
+ for(const i in players){const p=players[i],av=avatars[i];if(!av?.g)continue;av.g.visible=!(p.s>=0)||inside;
+  if(p.s>=0&&inside){const q=carPos(v,p.s);av.g.position.set(q.x,g.position.y-.3,q.z);av.g.rotation.y=v.yaw}}
+ if(seat<0)return;
+ if(cyaw!==null)me.yaw+=Math.atan2(Math.sin(v.yaw-cyaw),Math.cos(v.yaw-cyaw));cyaw=v.yaw;me.x=v.x;me.z=v.z;me.w=0;self.g.visible=false;
+ const d=V(Math.sin(me.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(me.yaw)*Math.cos(pitch));
+ if(third){const t=V(v.x,g.position.y+1.2,v.z);cam.position.copy(t).addScaledVector(d,-7).add(V(0,1,0));cam.position.y=Math.max(.8,cam.position.y);cam.lookAt(t)}
+ else{const q=carPos(v,seat);cam.position.set(q.x,g.position.y+1.38,q.z);cam.lookAt(cam.position.clone().add(d))}
+ cam.updateMatrixWorld()}
 function frame(){const dt=Math.min(clock.getDelta(),.05);
  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jy,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx;
  const len=Math.max(1,Math.hypot(f,r)),sn=Math.sin(me.yaw),cs=Math.cos(me.yaw),vx=(sn*f-cs*r)/len*3.2*dt,vz=(cs*f+sn*r)/len*3.2*dt;
- me.w=Math.hypot(f,r)>.15?1:0;if(!blocked(me.x+vx,me.z))me.x+=vx;if(!blocked(me.x,me.z+vz))me.z+=vz;
+ me.w=seat<0&&Math.hypot(f,r)>.15?1:0;if(seat<0){if(!blocked(me.x+vx,me.z))me.x+=vx;if(!blocked(me.x,me.z+vz))me.z+=vz}
  if(!host)update(dt);
  crateFrame(dt);furnFrame();folkFrame(dt);
  for(const b of bays)if(b.car){place(b);b.car.hinge.rotation.y+=(b.open*1.9-b.car.hinge.rotation.y)*Math.min(1,dt*8)}
@@ -934,6 +980,7 @@ function frame(){const dt=Math.min(clock.getDelta(),.05);
  self.pose(me,dt);self.g.visible=third;self.tag.visible=false;
  for(const i in players){const p=players[i];if(!avatars[i]){avatars[i]={};avatar(p.n).then(a=>{if(players[i])avatars[i]=a;else sc.remove(a.g)})}avatars[i].pose?.(p,dt)}
  if(Math.hypot(me.x+11,me.z+5.5)>5)$('pc').classList.remove('open');
+ carFrame(dt,f,r);
  for(const b of bays)nozzle(b,dir);
  if((tick+=dt)>.1){tick=0;hud();if($('msg').dataset.m!==msg){$('msg').dataset.m=msg;note(msg)}}
  R.render(sc,cam);requestAnimationFrame(frame)}
@@ -1158,7 +1205,7 @@ async function plots(){const P=[[0,0,0],[0,60,0],[66,0,Math.PI],[66,60,Math.PI]]
    if(!r?.code||x<-18||x>20||Math.abs(z)>18)continue;going=true;note(r.name+' petrolüne geçiliyor…');
    try{const{data,error}=await sb.rpc('room_join',{rcode:r.code,pass:''});if(error||data!=='ok')throw error||data;
     await keepRoom();ready=false;await sb.rpc('room_leave',{rcode:room,peer:pid});
-    sessionStorage.setItem('benz_pos',JSON.stringify({x,z,yaw:me.yaw-q.r}));sessionStorage.setItem('benz_room',r.code);location.reload()}
+    sessionStorage.setItem('benz_pos',JSON.stringify({x,z,yaw:me.yaw-q.r}));sessionStorage.setItem('benz_room',r.code);if(seat===0)sessionStorage.setItem('benz_car',myCar.yaw-q.r);location.reload()}
    catch(e){note('Geçilemedi: '+(e.message||e));ready=true;going=false}
    return}},400)}
 (async()=>{try{
@@ -1196,7 +1243,7 @@ async function plots(){const P=[[0,0,0],[0,60,0],[66,0,Math.PI],[66,60,Math.PI]]
    add('b','Oda günlüğü',b);for(const l of I.log)add('div',new Date(l.at).toLocaleString('tr-TR')+' · '+l.line,b);if(!I.log.length)add('div','Henüz işlem yok.',b)};
  const lock=v=>$('cover').querySelectorAll('button').forEach(b=>b.disabled=v);
  const go=async k=>{myName=okName($('nm').value);lock(true);$('err').textContent='Hazırlanıyor…';
-  try{await hazir;$('err').textContent='';if(k){if(!window.Peer)throw Error('Online kütüphanesi yüklenemedi.');$('err').textContent='Bağlanıyor…';await enterRoom(k);online=true;try{const p=JSON.parse(sessionStorage.getItem('benz_pos'));sessionStorage.removeItem('benz_pos');if(p)Object.assign(me,p)}catch(e){}plots().catch(console.error)}
+  try{await hazir;$('err').textContent='';if(k){if(!window.Peer)throw Error('Online kütüphanesi yüklenemedi.');$('err').textContent='Bağlanıyor…';await enterRoom(k);online=true;try{const p=JSON.parse(sessionStorage.getItem('benz_pos'));sessionStorage.removeItem('benz_pos');if(p)Object.assign(me,p);const a=sessionStorage.getItem('benz_car');sessionStorage.removeItem('benz_car');if(p&&a&&boss){myCar={x:me.x,z:me.z,yaw:+a};seat=0}}catch(e){}plots().catch(console.error)}
    $('cover').remove();if(k)say('Oda kodu: '+code+'. Şifreyi arkadaşlarına söyle.');frame()}
   catch(e){lock(false);fail(e)}};
  $('nm').value=name.slice(0,12);$('who').textContent='👤 '+name;
