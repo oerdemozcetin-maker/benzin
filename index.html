@@ -775,6 +775,7 @@ function apply(a,v,id){
  if(a==='trig'){bays.forEach(q=>{if(q.pump===id)q.pump=null});if(!v)return;
   const p=id===myId?me:players[id];if(!p)return;const near=bays.filter(q=>q.state==='fill').map(q=>({q,d:Math.hypot(p.x-q.x,p.z-q.z)})).sort((m,n)=>m.d-n.d)[0];
   if(near&&near.d<6)near.q.pump=id;else say('Önce tabancayı depoya tak.')}
+ if(a==='hire'&&v&&Object.hasOwn(STAFF,v.k)&&!hired(v.k)){const[n,c]=STAFF[v.k];if(S.cash>=c){S.cash-=c;S[v.k]=(S.min||0)+1440;save();say(n+' 1 günlüğüne işe başladı.')}else say('Para yetmiyor.')}
  if(a==='buy'&&v&&fn[v.f]){const f=v.f,room=Math.floor(CAPT-S.tank[f]);let l=Math.max(0,Math.min(100,room,Math.floor(S.cash/BUY[f])));
    if(l){S.cash-=l*BUY[f];S.tank[f]+=l;say(l+' L '+fn[f]+' alındı.')}else if(S.cash<BUY[f]&&S.tank.every(t=>t<5)){S.tank[f]+=20;say('Toptancı 20 L veresiye verdi.')}else say(room<1?'Depo dolu.':'Para yetmiyor.');save()}
   if(a==='price'&&v&&fn[v.f]){S.sell[v.f]=Math.max(1,Math.min(200,S.sell[v.f]+(v.d>0?1:-1)));save()}
@@ -931,7 +932,18 @@ function makeCar(){const src=cars.find(c=>/kırmızı/i.test(c.name))||cars[0],g
  B(1.8,.55,.08,red,0,.68,-1.55);
  mk(new THREE.TorusGeometry(.17,.025,8,24),0x111111,inn,.4,1.02,.68);
  for(const[x,z]of SEATS){B(.55,.12,.5,0x444850,x,.6,z-.05);B(.55,.6,.12,0x444850,x,.9,z-.32)}
- g.add(body,inn);sc.add(g);return{g,body,inn}}
+ const paint=new THREE.MeshPhysicalMaterial({color:0xb30f14,roughness:.3,metalness:.4,clearcoat:1,clearcoatRoughness:.05});
+ inn.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===new THREE.Color(red).getHex())o.material=paint});
+ const bb=new THREE.Box3().setFromObject(src.g.children[0]),sz=bb.getSize(V()),out=new THREE.Group(),w=sz.x,back=-sz.z/2,top=sz.y*.8;
+ const wing=new THREE.Mesh(new THREE.BoxGeometry(w*1.02,.07,.35),paint);wing.position.set(0,top+.18,back+.2);out.add(wing);
+ for(const x of[-w*.32,w*.32])mk(new THREE.BoxGeometry(.07,.3,.12),0x111111,out,x,top+.02,back+.22);
+ const lit=new THREE.MeshBasicMaterial({color:0xff1a1a,toneMapped:false}),halo=new THREE.MeshBasicMaterial({color:0xff2200,transparent:true,opacity:.25,blending:THREE.AdditiveBlending,depthWrite:false});
+ for(const[W,H,m]of[[w*.8,.06,lit],[w*.9,.24,halo]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),m);p.position.set(0,sz.y*.5,back-.06);p.rotation.y=Math.PI;out.add(p)}
+ body.add(out);
+ const cv2=document.createElement('canvas');cv2.width=256;cv2.height=96;const tx=new THREE.CanvasTexture(cv2),dash=new THREE.Mesh(new THREE.PlaneGeometry(.42,.16),new THREE.MeshBasicMaterial({map:tx,toneMapped:false}));
+ dash.position.set(.4,1.1,.72);dash.rotation.y=Math.PI;inn.add(dash);let last=-1;
+ const gauge=v=>{if(v===last)return;last=v;const x=cv2.getContext('2d');x.fillStyle='#05070c';x.fillRect(0,0,256,96);x.fillStyle='#3df2ff';x.textAlign='center';x.font='bold 56px system-ui';x.fillText(v,100,68);x.font='22px system-ui';x.fillText('km/s',205,68);tx.needsUpdate=true};
+ g.add(body,inn);sc.add(g);return{g,body,inn,gauge}}
 function carPos(c,i){const[x,z]=SEATS[i],s=Math.sin(c.yaw),k=Math.cos(c.yaw);return{x:c.x+k*x+s*z,z:c.z-s*x+k*z}}
 const carHit=(x,z,a)=>[[-.9,2],[.9,2],[-.9,-2],[.9,-2],[0,2],[0,-2]].some(([l,f])=>blocked(x+Math.cos(a)*l+Math.sin(a)*f,z-Math.sin(a)*l+Math.cos(a)*f));
 const carNow=()=>{if(boss&&myCar)return myCar;const p=Object.values(players).find(p=>p.c);return p?{x:p.c[0],z:p.c[1],yaw:p.c[2]}:null};
@@ -942,23 +954,27 @@ function ride(){if(seat>=0)return getOut();const c=carNow();if(!c||Math.hypot(me
  if(boss){seat=0;return}const used=Object.values(players).map(p=>p.s);const i=[1,2,3].find(i=>!used.includes(i));if(i)seat=i;else say('Araba dolu.')}
 function callCar(){if(!boss||seat>=0)return;const a=me.yaw;for(const d of[3.5,5,7]){const x=me.x+Math.sin(a)*d,z=me.z+Math.cos(a)*d;if(!carHit(x,z,a)){myCar={x,z,yaw:a};return}}say('Araba için açık bir yere geç.')}
 const cbtn=(t,right,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText=`position:fixed;z-index:9;top:96px;right:${right}px;width:auto;padding:10px 14px;border:0;border-radius:12px;background:#c62828;color:#fff;font-weight:700;display:none`;b.onclick=f;document.body.append(b);return b};
-let rideB,callB;
+let rideB,callB,spBox,spct=10,fov0;
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&e.target.tagName!=='INPUT')ride()});
 function carFrame(dt,fw,st){
- if(!rideB){rideB=cbtn('',8,ride);callB=cbtn('🚗 Arabayı çağır',110,callCar)}
- if(seat===0){cspd+=((fw>0?9:fw<0?4:0)*Math.max(-1,Math.min(1,fw))-cspd)*Math.min(1,dt*2);
-  const a=myCar.yaw-Math.max(-1,Math.min(1,st))*1.6*dt*Math.max(-1,Math.min(1,cspd/4)),x=myCar.x+Math.sin(a)*cspd*dt,z=myCar.z+Math.cos(a)*cspd*dt;
-  if(carHit(x,z,a))cspd=0;else Object.assign(myCar,{x,z,yaw:a})}
+ if(!rideB){rideB=cbtn('',8,ride);callB=cbtn('🚗 Arabayı çağır',110,callCar);fov0=cam.fov;
+  spBox=document.createElement('div');spBox.style.cssText='position:fixed;z-index:9;top:140px;right:8px;padding:8px 12px;border-radius:12px;background:#05070ccc;color:#3df2ff;font-weight:700;display:none';
+  spBox.innerHTML='<div>Hız %10</div><input type="range" min="10" max="100" step="5" value="10" style="width:150px">';spBox.lastChild.oninput=e=>{spct=+e.target.value;spBox.firstChild.textContent='Hız %'+spct};document.body.append(spBox)}
+ spBox.style.display=seat===0?'block':'none';
+ const fov=fov0+(seat===0?Math.min(25,Math.abs(cspd)*.3):0);if(Math.abs(cam.fov-fov)>.1){cam.fov=fov;cam.updateProjectionMatrix()}
+ if(seat===0){const top=spct*.9,t=Math.max(-1,Math.min(1,fw));cspd+=((t>0?top:Math.min(top,20))*t-cspd)*Math.min(1,dt*2);
+  const a=myCar.yaw-Math.max(-1,Math.min(1,st))*1.6*dt*Math.max(-1,Math.min(1,cspd/4)),n=Math.ceil(Math.abs(cspd)*dt/.5)||1;
+  myCar.yaw=a;for(let i=0;i<n;i++){const x=myCar.x+Math.sin(a)*cspd*dt/n,z=myCar.z+Math.cos(a)*cspd*dt/n;if(carHit(x,z,a)){cspd=0;break}myCar.x=x;myCar.z=z}}
  const c=carNow();
  if(seat>0){if(!c)getOut();else if(Object.entries(players).some(([i,p])=>p.s===seat&&i<myId))getOut()}
  callB.style.display=boss&&seat<0?'block':'none';
  rideB.style.display=c&&(seat>=0||Math.hypot(me.x-c.x,me.z-c.z)<4)?'block':'none';rideB.textContent=seat>=0?'İn':'Bin';
  if(!c){if(car)car.g.visible=false;return}
- car||=makeCar();car.g.visible=true;const g=car.g,k=boss?1:Math.min(1,dt*12),far=Math.hypot(c.x-g.position.x,c.z-g.position.z)>8;
+ car||=makeCar();car.g.visible=true;const g=car.g,k=boss?1:Math.min(1,dt*12),far=Math.hypot(c.x-g.position.x,c.z-g.position.z)>30;
  g.position.x+=(c.x-g.position.x)*(far?1:k);g.position.z+=(c.z-g.position.z)*(far?1:k);g.position.y=floor(g.position.x,g.position.z);
  g.rotation.y+=Math.atan2(Math.sin(c.yaw-g.rotation.y),Math.cos(c.yaw-g.rotation.y))*(far?1:k);
  const inside=seat>=0&&!third;car.body.visible=!inside;car.inn.visible=inside;
- const v={x:g.position.x,z:g.position.z,yaw:g.rotation.y};
+ const v={x:g.position.x,z:g.position.z,yaw:g.rotation.y};car.gauge(Math.round(Math.abs(cspd)*3.6));
  for(const i in players){const p=players[i],av=avatars[i];if(!av?.g)continue;av.g.visible=!(p.s>=0)||inside;
   if(p.s>=0&&inside){const q=carPos(v,p.s);av.g.position.set(q.x,g.position.y-.3,q.z);av.g.rotation.y=v.yaw}}
  if(seat<0)return;
@@ -967,6 +983,28 @@ function carFrame(dt,fw,st){
  if(third){const t=V(v.x,g.position.y+1.2,v.z);cam.position.copy(t).addScaledVector(d,-7).add(V(0,1,0));cam.position.y=Math.max(.8,cam.position.y);cam.lookAt(t)}
  else{const q=carPos(v,seat);cam.position.set(q.x,g.position.y+1.38,q.z);cam.lookAt(cam.position.clone().add(d))}
  cam.updateMatrixWorld()}
+// saat (1 oyun günü = 12 dakika) ve günlük kiralık personel
+const STAFF={kas:['Kasiyer',300],isci:['İşçi',500]},hired=k=>(S[k]||0)>(S.min||0),crew={};let clockEl,boxT=0,wpos={x:2,z:-2,yaw:0,w:0};
+function staffFrame(dt){
+ if(!clockEl){clockEl=document.createElement('div');clockEl.style.cssText='position:fixed;z-index:6;top:8px;left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:10px;background:#000a;color:#fff;font:700 13px system-ui;white-space:nowrap';document.body.append(clockEl);
+  for(const k in STAFF){const b=document.createElement('button');b.id='hire_'+k;b.onclick=()=>act('hire',{k});$('up').after(b)}}
+ if(!host){S.min=(S.min??480)+dt*2;
+  if(hired('kas'))for(const b of bays)if(b.state==='pay'&&b.ph===1){b.kt=(b.kt||0)+dt;if(b.kt>2){b.kt=0;S.cash+=b.due+b.tip;b.ph=2;b._path=null;save();say('Kasiyer '+(b.due+b.tip)+' ₺ tahsil etti.')}}
+  if(hired('isci')){for(const b of bays){if(!b.car||b.pass)continue;b.wt=(b.wt||0)+dt;
+     if(b.state==='open'&&b.wt>1.5){b.open=1;b.state='take';b.wt=0}
+     else if(b.state==='take'&&!b.out&&!b.L&&b.wt>1.5&&S.tank[b.order.f]>=b.order.l){b.fuel=b.order.f;b.out={f:b.fuel,who:'c'};b.state='fill';b.pump='w';b.wt=0}
+     else if(b.state==='fill'&&b.pump==='w'&&b.L>=b.order.l-.05){b.pump=b.out=null;b.state='close';b.wt=0}
+     else if(b.state==='close'&&b.wt>1){b.open=0;finish(b)}}
+   if((boxT+=dt)>4){boxT=0;const i=S.boxes.findIndex(q=>!q.who);if(i>=0){const q=S.boxes[i];S.bread[q.k]=(S.bread[q.k]||0)+q.n;S.boxes.splice(i,1);save()}}}}
+ const m=Math.floor(S.min??480),h=Math.floor(m/60)%24;
+ clockEl.textContent=`Gün ${Math.floor(m/1440)+1} · ${String(h).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+ R.toneMappingExposure=h>=7&&h<18?1.05:h>=18&&h<21||h>=5&&h<7?.8:.5;
+ for(const k in STAFF){const[n,c]=STAFF[k],on=hired(k),b=$('hire_'+k);b.textContent=on?`${n} çalışıyor (${Math.ceil((S[k]-m)/60)} saat)`:`${n} kirala · 1 gün ${c} ₺`;b.disabled=on;
+  if(on&&!crew[k]){crew[k]={};avatar(n).then(a=>crew[k]=a)}
+  const a=crew[k];if(!a?.g)continue;a.g.visible=on;
+  if(k==='kas')a.pose({x:-9.2,z:-7,yaw:0,w:0},dt);
+  else{const t=bays.find(b=>b.car&&['open','take','fill','close'].includes(b.state)),gx=t?t.x:2,gz=t?t.zs*2.2:-2,dx=gx-wpos.x,dz=gz-wpos.z,d=Math.hypot(dx,dz),st=Math.min(d,2.5*dt);
+   if(d>.05){wpos.x+=dx/d*st;wpos.z+=dz/d*st;wpos.yaw=Math.atan2(dx,dz)}wpos.w=d>.1?1:0;a.pose(wpos,dt)}}}
 function frame(){const dt=Math.min(clock.getDelta(),.05);
  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jy,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jx;
  const len=Math.max(1,Math.hypot(f,r)),sn=Math.sin(me.yaw),cs=Math.cos(me.yaw),vx=(sn*f-cs*r)/len*3.2*dt,vz=(cs*f+sn*r)/len*3.2*dt;
@@ -980,7 +1018,7 @@ function frame(){const dt=Math.min(clock.getDelta(),.05);
  self.pose(me,dt);self.g.visible=third;self.tag.visible=false;
  for(const i in players){const p=players[i];if(!avatars[i]){avatars[i]={};avatar(p.n).then(a=>{if(players[i])avatars[i]=a;else sc.remove(a.g)})}avatars[i].pose?.(p,dt)}
  if(Math.hypot(me.x+11,me.z+5.5)>5)$('pc').classList.remove('open');
- carFrame(dt,f,r);
+ carFrame(dt,f,r);staffFrame(dt);
  for(const b of bays)nozzle(b,dir);
  if((tick+=dt)>.1){tick=0;hud();if($('msg').dataset.m!==msg){$('msg').dataset.m=msg;note(msg)}}
  R.render(sc,cam);requestAnimationFrame(frame)}
