@@ -411,6 +411,7 @@ const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z);
 window.createImageBitmap=undefined;
 const SB_URL='https://jbpjazenxjdqdsttinjh.supabase.co',SB_KEY='sb_publishable_ZxX3mlfxhAgO8NO7TJBGjg_KYTj5nAa';
 const BUY=[40,43,22,42],BASE=[55,58,30,57],CAPT=600;
+const buyP=f=>Math.max(1,Math.round(BUY[f]*(S.pm||1))),stars=()=>S.star??3,dayLog=(k,n)=>{if(S.rd)S.rd[k]+=n};
 let S={cash:1000,cnt:0,up:0},rev=null,stale=false,room='',pid='',ready=false,lastS=0;try{Object.assign(S,JSON.parse(localStorage.getItem('benz')))}catch(e){}
 function fix(){if(!S.tank)S.tank=Array(4).fill(Math.min(CAPT,(S.stock??600)/4));delete S.stock;if(!S.sell)S.sell=[...BASE];if(S.v!==2){S.furn={};S.v=2}}
 fix();
@@ -749,10 +750,11 @@ function spawn(b){const o=other(b),front=b.zs>0;
  b.g=pickGuest();Object.assign(b,{ci:free[Math.random()*free.length|0],order:{l:10+5*(Math.random()*7|0),f:Math.random()*4|0},L:0,pat:1,open:0,out:null,pump:null,back:0,z:-48,state:'in',pass:0});if(Math.random()>demand(b.order.f)){b.pass=1;b.state='out';say(fn[b.order.f]+' pahalı: araç durmadan geçti.')}
  setCar(b,b.ci);return true}
 function finish(b){const err=Math.abs(b.L-b.order.l),ok=b.fuel===b.order.f,vip=b.g===MESSI;S.cnt++;
- if(!ok){const loss=Math.round(b.L*S.sell[b.fuel]);S.cash-=loss;save();b.state='out';b.back=b.zs<0&&other(b).state!=='empty'?1:0;return say(`Yanlış yakıt! ${loss} ₺ kaybettin.`)}
+ if(!ok){S.star=Math.max(1,stars()-.5);const loss=Math.round(b.L*S.sell[b.fuel]);S.cash-=loss;save();b.state='out';b.back=b.zs<0&&other(b).state!=='empty'?1:0;return say(`Yanlış yakıt! ${loss} ₺ kaybettin.`)}
  b.due=Math.round(Math.min(b.L,b.order.l)*S.sell[b.fuel]);
  // Messi: litre tam olmasa da çoğunlukla bahşiş verir, miktarı da yüksek
  b.tip=vip?(err<.6||Math.random()<.7?Math.round(200+200*b.pat):0):(err<.6?Math.round(40+60*b.pat):0);
+ b.tip=Math.round(b.tip*stars()/3);dayLog('tip',b.tip);S.star=Math.max(1,Math.min(5,stars()+(err<.6?.2*b.pat:-.15)));
  startPay(b);save();say((vip?'Messi':'Müşteri')+' ödeme için kasaya gidiyor.')}
 // oyun kurallarını yalnızca oda sahibi işletir
 const carried=id=>bays.find(b=>b.out&&b.out.who===id);
@@ -775,9 +777,9 @@ function apply(a,v,id){
  if(a==='trig'){bays.forEach(q=>{if(q.pump===id)q.pump=null});if(!v)return;
   const p=id===myId?me:players[id];if(!p)return;const near=bays.filter(q=>q.state==='fill').map(q=>({q,d:Math.hypot(p.x-q.x,p.z-q.z)})).sort((m,n)=>m.d-n.d)[0];
   if(near&&near.d<6)near.q.pump=id;else say('Önce tabancayı depoya tak.')}
- if(a==='hire'&&v&&Object.hasOwn(STAFF,v.k)&&!hired(v.k)){const[n,c]=STAFF[v.k];if(S.cash>=c){S.cash-=c;S[v.k]=(S.min||0)+1440;save();say(n+' 1 günlüğüne işe başladı.')}else say('Para yetmiyor.')}
- if(a==='buy'&&v&&fn[v.f]){const f=v.f,room=Math.floor(CAPT-S.tank[f]);let l=Math.max(0,Math.min(100,room,Math.floor(S.cash/BUY[f])));
-   if(l){S.cash-=l*BUY[f];S.tank[f]+=l;say(l+' L '+fn[f]+' alındı.')}else if(S.cash<BUY[f]&&S.tank.every(t=>t<5)){S.tank[f]+=20;say('Toptancı 20 L veresiye verdi.')}else say(room<1?'Depo dolu.':'Para yetmiyor.');save()}
+ if(a==='hire'&&v&&Object.hasOwn(STAFF,v.k)&&!hired(v.k)){const[n,c]=STAFF[v.k];if(S.cash>=c){S.cash-=c;dayLog('wage',c);S[v.k]=(S.min||0)+1440;save();say(n+' 1 günlüğüne işe başladı.')}else say('Para yetmiyor.')}
+ if(a==='buy'&&v&&fn[v.f]){const f=v.f,room=Math.floor(CAPT-S.tank[f]);let l=Math.max(0,Math.min(100,room,Math.floor(S.cash/buyP(f))));
+   if(l){S.cash-=l*buyP(f);dayLog('fuel',l*buyP(f));S.tank[f]+=l;say(l+' L '+fn[f]+' alındı.')}else if(S.cash<buyP(f)&&S.tank.every(t=>t<5)){S.tank[f]+=20;say('Toptancı 20 L veresiye verdi.')}else say(room<1?'Depo dolu.':'Para yetmiyor.');save()}
   if(a==='price'&&v&&fn[v.f]){S.sell[v.f]=Math.max(1,Math.min(200,S.sell[v.f]+(v.d>0?1:-1)));save()}
  if(a==='bread'&&v)buyBread(v.k);
   if(a==='pay'&&b&&b.state==='pay'&&b.ph===1&&v.sum===b.given-b.due){S.cash+=b.due+b.tip;save();b.ph=2;b._path=null;say(`${b.due} ₺ tahsil edildi`+(b.tip?` + ${b.tip} ₺ bahşiş.`:'.'))}
@@ -795,7 +797,7 @@ function update(dt){
   const dz=b.car.door.position.z,stop=b.zs*2.98-dz+(b.s<0?AHEAD:0);
   if(b.state==='in'){const d=stop-b.z,mv=walkerAhead(b,1)||carAhead(b,1)?0:Math.min(d,Math.min(9,d*1.4+.4)*dt);b.z+=mv;spin(b.car,mv);if(d-mv<.02){b.state='open';say('Araç geldi. Yakıt kapağına dokun.')}}
   else if(b.state==='out'){const dir=b.back?-1:1;if(walkerAhead(b,dir)||carAhead(b,dir))continue;const v=(b.pass?9:Math.min(9,Math.abs(b.z-stop)*.8+1))*dt;b.z+=v*dir;spin(b.car,b.back?-v:v);
-   if(Math.abs(b.z)>48){b.state='empty';b.ci=-1;b.wait=3+Math.random()*15;setCar(b,-1)}}
+   if(Math.abs(b.z)>48){b.state='empty';b.ci=-1;b.wait=(3+Math.random()*15)*(1.6-.2*stars())/(S.comp||1);setCar(b,-1)}}
   else if(b.state==='pay')payStep(b,dt);
   else{b.pat=Math.max(0,b.pat-dt/240);if(!b.pat){b.out=b.pump=null;b.open=0;b.state='out';b.back=b.zs<0&&other(b).state!=='empty'?1:0;say('Müşterinin sabrı bitti, araç gitti.')}}
   if(b.pump&&b.state==='fill'){const near=b.order.l-b.L,q=Math.min((near>0&&near<3?1.2:S.up?7:4)*dt,S.tank[b.fuel]);b.L+=q;S.tank[b.fuel]-=q;if(!S.tank[b.fuel])say(fn[b.fuel]+' deposu boş. Bilgisayardan al.')}}}
@@ -839,7 +841,7 @@ const say=t=>msg=t,note=t=>{$('msg').textContent=t};
 function hud(){$('cash').textContent=Math.round(S.cash)+' ₺';$('stock').textContent=S.tank.map((t,f)=>'BMLK'[f]+' '+Math.floor(t)).join(' · ');$('cnt').textContent=S.cnt;
  $('up').textContent=S.up?'Hızlı pompa alındı':'Hızlı pompa 1500 ₺';
  $('pcinfo').textContent=`Kasa ${Math.round(S.cash)} ₺`;
- fn.forEach((n,f)=>$('fi'+f).textContent=`${n}: ${Math.floor(S.tank[f])}/${CAPT} L · alış ${BUY[f]} · satış ${S.sell[f]} ₺ · kâr %${Math.round((S.sell[f]/BUY[f]-1)*100)} · duran araç %${Math.round(demand(f)*100)}`);
+ fn.forEach((n,f)=>$('fi'+f).textContent=`${n}: ${Math.floor(S.tank[f])}/${CAPT} L · alış ${buyP(f)} · satış ${S.sell[f]} ₺ · kâr %${Math.round((S.sell[f]/buyP(f)-1)*100)} · duran araç %${Math.round(demand(f)*100)}`);
  $('ord').textContent=code?`Oda ${code} · ${Object.keys(players).length+1} kişi`:'';
  for(const b of bays){b.screen.write([(b.L*S.sell[b.fuel]).toFixed(0)+' ₺',b.L.toFixed(2)+' L'],'#d9e6d3','#111');
   b.tag.g.visible=!!b.car&&!b.pass&&b.state!=='in'&&b.state!=='out';
@@ -951,7 +953,7 @@ function getOut(){const c=carNow();seat=-1;cyaw=null;cspd=0;
  if(c)for(const[l,f]of[[1.7,0],[-1.7,0],[0,-3],[0,3]]){const x=c.x+Math.cos(c.yaw)*l+Math.sin(c.yaw)*f,z=c.z-Math.sin(c.yaw)*l+Math.cos(c.yaw)*f;if(!blocked(x,z)){me.x=x;me.z=z;return}}
  if(!c||!boss){me.x=3;me.z=-3}}
 function ride(){if(seat>=0)return getOut();const c=carNow();if(!c||Math.hypot(me.x-c.x,me.z-c.z)>4)return;
- if(boss){seat=0;return}const used=Object.values(players).map(p=>p.s);const i=[1,2,3].find(i=>!used.includes(i));if(i)seat=i;else say('Araba dolu.')}
+ if(boss&&myCar){seat=0;return}const used=Object.values(players).map(p=>p.s);const i=[1,2,3].find(i=>!used.includes(i));if(i)seat=i;else say('Araba dolu.')}
 function callCar(){if(!boss||seat>=0)return;const a=me.yaw;for(const d of[3.5,5,7]){const x=me.x+Math.sin(a)*d,z=me.z+Math.cos(a)*d;if(!carHit(x,z,a)){myCar={x,z,yaw:a};return}}say('Araba için açık bir yere geç.')}
 const cbtn=(t,right,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText=`position:fixed;z-index:9;top:96px;right:${right}px;width:auto;padding:10px 14px;border:0;border-radius:12px;background:#c62828;color:#fff;font-weight:700;display:none`;b.onclick=f;document.body.append(b);return b};
 let rideB,callB,spBox,spct=10,fov0;
@@ -985,10 +987,31 @@ function carFrame(dt,fw,st){
  cam.updateMatrixWorld()}
 // saat (1 oyun günü = 12 dakika) ve günlük kiralık personel
 const STAFF={kas:['Kasiyer',300],isci:['İşçi',500]},hired=k=>(S[k]||0)>(S.min||0),crew={};let clockEl,boxT=0,wpos={x:2,z:-2,yaw:0,w:0};
+// rekabet: tüm oyuncular, fiyat + yıldız
+let rivals=[],topB;
+const myRatio=()=>S.sell.reduce((a,v,f)=>a+v/BASE[f],0)/S.sell.length,score=(p,st)=>st/3/(p*p);
+async function compete(){if(!sb||!user)return;
+ if(!host&&!room)await sb.from('stations').upsert({user_id:user.id,name:String(user.user_metadata?.username||myName).slice(0,24),price:+myRatio().toFixed(3),star:+stars().toFixed(2),cash:Math.round(S.cash),updated_at:new Date().toISOString()});
+ const{data}=await sb.from('stations').select('*');if(!data)return;rivals=data;
+ if(!host&&!room){const o=data.filter(r=>r.user_id!==user.id&&Date.now()-Date.parse(r.updated_at)<6048e5);
+  S.comp=o.length?Math.max(.4,Math.min(1.5,score(myRatio(),stars())/(o.reduce((a,r)=>a+score(+r.price,+r.star),0)/o.length))):1}}
+setInterval(()=>compete().catch(()=>{}),20000);
+async function ligBoard(){await compete().catch(()=>{});
+ const el=document.createElement('div');el.style.cssText='position:fixed;z-index:20;top:50%;left:50%;transform:translate(-50%,-50%);width:min(320px,90vw);max-height:80vh;overflow:auto;padding:16px;border-radius:16px;background:#10131af5;color:#fff;font:600 14px/1.7 system-ui;white-space:pre-line';
+ const top=(k,f)=>[...rivals].sort((a,b)=>b[k]-a[k]).slice(0,10).map((r,i)=>`${i+1}. ${r.name}  ${f(r[k])}`).join('\n')||'Henüz kimse yok.';
+ el.textContent=`Senin müşteri payın: %${Math.round((S.comp||1)*100)}\n\nEn çok para\n${top('cash',v=>v+' ₺')}\n\nEn yüksek yıldız\n${top('star',v=>'★'+(+v).toFixed(1))}`;
+ const b=document.createElement('button');b.textContent='Kapat';b.style.cssText='display:block;width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:#c62828;color:#fff;font-weight:700';b.onclick=()=>el.remove();el.append(b);document.body.append(el)}
+let seenRep;
+function showReport(){const r=S.rep;if(seenRep===undefined){seenRep=r?.d??0;return}if(!r||r.d===seenRep)return;seenRep=r.d;
+ const el=document.createElement('div');el.style.cssText='position:fixed;z-index:20;top:50%;left:50%;transform:translate(-50%,-50%);width:min(300px,86vw);padding:18px;border-radius:16px;background:#10131af2;color:#fff;font:600 15px/1.8 system-ui;white-space:pre-line';
+ el.textContent=`Gün ${r.d} raporu\nHizmet verilen araç: ${r.cars}\nBahşiş: ${r.tip} ₺\nMaaşlar: ${r.wage} ₺\nYakıt alımı: ${r.fuel} ₺\nKasa farkı: ${r.net} ₺\nYıldız: ★${stars().toFixed(1)}\nYeni toptan fiyat: %${Math.round((S.pm||1)*100)}`;
+ const b=document.createElement('button');b.textContent='Tamam';b.style.cssText='display:block;width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:#c62828;color:#fff;font-weight:700';b.onclick=()=>el.remove();el.append(b);document.body.append(el)}
 function staffFrame(dt){
  if(!clockEl){clockEl=document.createElement('div');clockEl.style.cssText='position:fixed;z-index:6;top:8px;left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:10px;background:#000a;color:#fff;font:700 13px system-ui;white-space:nowrap';document.body.append(clockEl);
   for(const k in STAFF){const b=document.createElement('button');b.id='hire_'+k;b.onclick=()=>act('hire',{k});$('up').after(b)}}
- if(!host){S.min=(S.min??480)+dt*2;
+ if(!host){S.min=(S.min??480)+dt*2;const day=Math.floor(S.min/1440)+1;
+  if(!S.rd)S.rd={day,cash:S.cash,cnt:S.cnt,tip:0,wage:0,fuel:0};
+  else if(day>S.rd.day){const o=S.rd;S.pm=.5*Math.pow(4,Math.random());S.rep={d:o.day,net:Math.round(S.cash-o.cash),cars:S.cnt-o.cnt,tip:o.tip,wage:o.wage,fuel:o.fuel};S.rd={day,cash:S.cash,cnt:S.cnt,tip:0,wage:0,fuel:0};save()}
   if(hired('kas'))for(const b of bays)if(b.state==='pay'&&b.ph===1){b.kt=(b.kt||0)+dt;if(b.kt>2){b.kt=0;S.cash+=b.due+b.tip;b.ph=2;b._path=null;save();say('Kasiyer '+(b.due+b.tip)+' ₺ tahsil etti.')}}
   if(hired('isci')){for(const b of bays){if(!b.car||b.pass)continue;b.wt=(b.wt||0)+dt;
      if(b.state==='open'&&b.wt>1.5){b.open=1;b.state='take';b.wt=0}
@@ -996,8 +1019,10 @@ function staffFrame(dt){
      else if(b.state==='fill'&&b.pump==='w'&&b.L>=b.order.l-.05){b.pump=b.out=null;b.state='close';b.wt=0}
      else if(b.state==='close'&&b.wt>1){b.open=0;finish(b)}}
    if((boxT+=dt)>4){boxT=0;const i=S.boxes.findIndex(q=>!q.who);if(i>=0){const q=S.boxes[i];S.bread[q.k]=(S.bread[q.k]||0)+q.n;S.boxes.splice(i,1);save()}}}}
+ showReport();
+ if(!topB){topB=document.createElement('button');topB.textContent='🏆';topB.style.cssText='position:fixed;z-index:9;top:36px;left:50%;transform:translateX(-50%);width:auto;padding:6px 14px;border:0;border-radius:10px;background:#000a;font-size:18px';topB.onclick=ligBoard;document.body.append(topB);compete().catch(()=>{})}
  const m=Math.floor(S.min??480),h=Math.floor(m/60)%24;
- clockEl.textContent=`Gün ${Math.floor(m/1440)+1} · ${String(h).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+ clockEl.textContent=`★${stars().toFixed(1)} · Gün ${Math.floor(m/1440)+1} · ${String(h).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
  R.toneMappingExposure=h>=7&&h<18?1.05:h>=18&&h<21||h>=5&&h<7?.8:.5;
  for(const k in STAFF){const[n,c]=STAFF[k],on=hired(k),b=$('hire_'+k);b.textContent=on?`${n} çalışıyor (${Math.ceil((S[k]-m)/60)} saat)`:`${n} kirala · 1 gün ${c} ₺`;b.disabled=on;
   if(on&&!crew[k]){crew[k]={};avatar(n).then(a=>crew[k]=a)}
