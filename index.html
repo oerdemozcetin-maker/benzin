@@ -871,7 +871,7 @@ function lost(id){delete players[id];if(avatars[id]){if(avatars[id].g)sc.remove(
 function makeRoom(id){return new Promise((ok,no)=>{peer=new Peer(id);
  peer.on('open',()=>ok());peer.on('error',no);
  peer.on('connection',c=>{c.on('open',()=>{if(conns.length>=3){c.send({t:'full'});return setTimeout(()=>c.close(),300)}conns.push(c)});
-  c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.t==='p')players[c.peer]={x:num(d.x),z:num(d.z),yaw:+d.yaw||0,w:d.w?1:0,n:okName(d.n),s:[0,1,2,3].includes(d.s)?d.s:-1,c:Array.isArray(d.c)?[num(d.c[0]),num(d.c[1]),+d.c[2]||0]:null};
+  c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.t==='p')players[c.peer]={x:num(d.x),z:num(d.z),yaw:+d.yaw||0,w:d.w?1:0,n:okName(d.n),s:[0,1,2,3].includes(d.s)?d.s:-1,r:typeof d.r==='string'?d.r.slice(0,80):null,c:Array.isArray(d.c)?[num(d.c[0]),num(d.c[1]),+d.c[2]||0]:null};
    if(d.t==='a'){const p=players[c.peer],b=d.v&&bays[d.v.b];if(p&&((d.a!=='door'&&d.a!=='noz')||(b&&Math.hypot(p.x-b.x,p.z-b.zs*2.98)<8)))run(d.a,d.v,c.peer)}});
   c.on('close',()=>{conns=conns.filter(q=>q!==c);lost(c.peer)})})})}
 function joinRoom(to){return new Promise((ok,no)=>{peer=new Peer();peer.on('error',no);
@@ -880,7 +880,7 @@ function joinRoom(to){return new Promise((ok,no)=>{peer=new Peer();peer.on('erro
    d.bays.forEach((n,i)=>{const b=bays[i],oz=b.z;Object.assign(b,n);if(b.ci!==b.shown)setCar(b,b.ci);else if(b.car){const mv=b.z-oz;spin(b.car,mv)}if(b.car)place(b)});msg=d.msg;S=d.S;
    for(const i in players)if(!d.P[i])lost(i);for(const i in d.P)if(i!==myId)players[i]=d.P[i];ok()});
   host.on('close',()=>{if(ready)rejoin()})})})}
-setInterval(()=>{if(!online)return;const p={t:'p',x:me.x,z:me.z,yaw:me.yaw,w:me.w,n:myName,s:seat,c:boss&&myCar?[myCar.x,myCar.z,myCar.yaw]:null};
+setInterval(()=>{if(!online)return;const p={t:'p',x:me.x,z:me.z,yaw:me.yaw,w:me.w,n:myName,s:seat,r:seat>=0?carKey():null,c:boss&&myCar?[myCar.x,myCar.z,myCar.yaw]:null};
  if(host){host.open&&host.send(p)}else{const s={t:'s',bays:bays.map(({pass,state,ci,order,L,fuel,pat,z,open,out,pump,back,g,due,tip,ph,px,pz,yaw,dist,mv,t,given})=>({pass,state,ci,order,L,fuel,pat,z,open,out,pump,back,g,due,tip,ph,px,pz,yaw,dist,mv,t,given})),msg,S,P:{...players,host:p}};conns.forEach(c=>c.send(s))}},80);
 const rejoin=()=>{ready=false;try{sessionStorage.setItem('benz_room',room)}catch(e){}location.reload()};
 async function keepRoom(){if(!ready||host)return;const{data}=await sb.rpc('room_save',{rcode:room,peer:pid,st:S});if(data===false)rejoin()}
@@ -948,12 +948,16 @@ function makeCar(){const src=cars.find(c=>/kırmızı/i.test(c.name))||cars[0],g
  g.add(body,inn);sc.add(g);return{g,body,inn,gauge}}
 function carPos(c,i){const[x,z]=SEATS[i],s=Math.sin(c.yaw),k=Math.cos(c.yaw);return{x:c.x+k*x+s*z,z:c.z-s*x+k*z}}
 const carHit=(x,z,a)=>[[-.9,2],[.9,2],[-.9,-2],[.9,-2],[0,2],[0,-2]].some(([l,f])=>blocked(x+Math.cos(a)*l+Math.sin(a)*f,z-Math.sin(a)*l+Math.cos(a)*f));
-const carNow=()=>{if(boss&&myCar)return myCar;const p=Object.values(players).find(p=>p.c);return p?{x:p.c[0],z:p.c[1],yaw:p.c[2]}:null};
-function getOut(){const c=carNow();seat=-1;cyaw=null;cspd=0;
+// her adminin kendi arabası var; 'me' = benim arabam, diğerleri sahibinin kimliğiyle
+let rid=null;const fleet={};
+const allCars=()=>{const o={};if(boss&&myCar)o.me=myCar;for(const[i,p]of Object.entries(players))if(p.c&&i!==myId)o[i]={x:p.c[0],z:p.c[1],yaw:p.c[2]};return o};
+const nearCar=()=>Object.entries(allCars()).map(([id,c])=>({id,c,d:Math.hypot(me.x-c.x,me.z-c.z)})).filter(q=>q.d<4).sort((a,b)=>a.d-b.d)[0];
+const carKey=()=>rid==='me'?myId:rid;
+function getOut(){const c=allCars()[rid];seat=-1;rid=null;cyaw=null;cspd=0;
  if(c)for(const[l,f]of[[1.7,0],[-1.7,0],[0,-3],[0,3]]){const x=c.x+Math.cos(c.yaw)*l+Math.sin(c.yaw)*f,z=c.z-Math.sin(c.yaw)*l+Math.cos(c.yaw)*f;if(!blocked(x,z)){me.x=x;me.z=z;return}}
  if(!c||!boss){me.x=3;me.z=-3}}
-function ride(){if(seat>=0)return getOut();const c=carNow();if(!c||Math.hypot(me.x-c.x,me.z-c.z)>4)return;
- if(boss&&myCar){seat=0;return}const used=Object.values(players).map(p=>p.s);const i=[1,2,3].find(i=>!used.includes(i));if(i)seat=i;else say('Araba dolu.')}
+function ride(){if(seat>=0)return getOut();const n=nearCar();if(!n)return;
+ if(n.id==='me'){rid='me';seat=0;return}const used=Object.values(players).filter(p=>p.r===n.id).map(p=>p.s);const i=[1,2,3].find(i=>!used.includes(i));if(i){rid=n.id;seat=i}else say('Araba dolu.')}
 function callCar(){if(!boss||seat>=0)return;const a=me.yaw;for(const d of[3.5,5,7]){const x=me.x+Math.sin(a)*d,z=me.z+Math.cos(a)*d;if(!carHit(x,z,a)){myCar={x,z,yaw:a};return}}say('Araba için açık bir yere geç.')}
 const cbtn=(t,right,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText=`position:fixed;z-index:9;top:96px;right:${right}px;width:auto;padding:10px 14px;border:0;border-radius:12px;background:#c62828;color:#fff;font-weight:700;display:none`;b.onclick=f;document.body.append(b);return b};
 let rideB,callB,spBox,spct=10,fov0;
@@ -967,18 +971,21 @@ function carFrame(dt,fw,st){
  if(seat===0){const top=spct*.9,t=Math.max(-1,Math.min(1,fw));cspd+=((t>0?top:Math.min(top,20))*t-cspd)*Math.min(1,dt*2);
   const a=myCar.yaw-Math.max(-1,Math.min(1,st))*1.6*dt*Math.max(-1,Math.min(1,cspd/4)),n=Math.ceil(Math.abs(cspd)*dt/.5)||1;
   myCar.yaw=a;for(let i=0;i<n;i++){const x=myCar.x+Math.sin(a)*cspd*dt/n,z=myCar.z+Math.cos(a)*cspd*dt/n;if(carHit(x,z,a)){cspd=0;break}myCar.x=x;myCar.z=z}}
- const c=carNow();
- if(seat>0){if(!c)getOut();else if(Object.entries(players).some(([i,p])=>p.s===seat&&i<myId))getOut()}
+ if(seat===0)rid='me';const list=allCars(),c=list[rid];
+ if(seat>0){if(!c)getOut();else if(Object.entries(players).some(([i,p])=>p.r===rid&&p.s===seat&&i<myId))getOut()}
+ const near=nearCar();
  callB.style.display=boss&&seat<0?'block':'none';
- rideB.style.display=c&&(seat>=0||Math.hypot(me.x-c.x,me.z-c.z)<4)?'block':'none';rideB.textContent=seat>=0?'İn':'Bin';
- if(!c){if(car)car.g.visible=false;return}
- car||=makeCar();car.g.visible=true;const g=car.g,k=boss?1:Math.min(1,dt*12),far=Math.hypot(c.x-g.position.x,c.z-g.position.z)>30;
- g.position.x+=(c.x-g.position.x)*(far?1:k);g.position.z+=(c.z-g.position.z)*(far?1:k);g.position.y=floor(g.position.x,g.position.z);
- g.rotation.y+=Math.atan2(Math.sin(c.yaw-g.rotation.y),Math.cos(c.yaw-g.rotation.y))*(far?1:k);
- const inside=seat>=0&&!third;car.body.visible=!inside;car.inn.visible=inside;
- const v={x:g.position.x,z:g.position.z,yaw:g.rotation.y};car.gauge(Math.round(Math.abs(cspd)*3.6));
- for(const i in players){const p=players[i],av=avatars[i];if(!av?.g)continue;av.g.visible=!(p.s>=0)||inside;
-  if(p.s>=0&&inside){const q=carPos(v,p.s);av.g.position.set(q.x,g.position.y-.3,q.z);av.g.rotation.y=v.yaw}}
+ rideB.style.display=seat>=0||near?'block':'none';rideB.textContent=seat>=0?'İn':'Bin';
+ const inside=seat>=0&&!third;
+ for(const id in fleet)if(!list[id])fleet[id].g.visible=false;
+ for(const id in list){const q=list[id],isNew=!fleet[id],o=fleet[id]||=makeCar(),g=o.g,far=isNew||Math.hypot(q.x-g.position.x,q.z-g.position.z)>30,k=far||id==='me'?1:Math.min(1,dt*12);
+  g.visible=true;g.position.x+=(q.x-g.position.x)*k;g.position.z+=(q.z-g.position.z)*k;g.position.y=floor(g.position.x,g.position.z);
+  g.rotation.y+=Math.atan2(Math.sin(q.yaw-g.rotation.y),Math.cos(q.yaw-g.rotation.y))*k;
+  o.body.visible=!(inside&&id===rid);o.inn.visible=!o.body.visible}
+ for(const i in players){const p=players[i],av=avatars[i];if(!av?.g)continue;const here=inside&&p.s>=0&&p.r===carKey();av.g.visible=!(p.s>=0)||here;
+  if(here){const g=fleet[rid].g,q=carPos({x:g.position.x,z:g.position.z,yaw:g.rotation.y},p.s);av.g.position.set(q.x,g.position.y-.3,q.z);av.g.rotation.y=g.rotation.y}}
+ if(seat<0||!fleet[rid])return;
+ const g=fleet[rid].g,v={x:g.position.x,z:g.position.z,yaw:g.rotation.y};fleet[rid].gauge(Math.round(Math.abs(cspd)*3.6));
  if(seat<0)return;
  if(cyaw!==null)me.yaw+=Math.atan2(Math.sin(v.yaw-cyaw),Math.cos(v.yaw-cyaw));cyaw=v.yaw;me.x=v.x;me.z=v.z;me.w=0;self.g.visible=false;
  const d=V(Math.sin(me.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(me.yaw)*Math.cos(pitch));
